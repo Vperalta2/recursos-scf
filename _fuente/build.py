@@ -34,7 +34,7 @@ ORG_LD = {
     "address": {"@type": "PostalAddress", "streetAddress": "Vía 40 #73-290, Edificio Mix, Oficina 612",
                 "addressLocality": "Barranquilla", "addressRegion": "Atlántico", "postalCode": "080001", "addressCountry": "CO"},
     "areaServed": "CO",
-    "sameAs": ["https://www.instagram.com/soluconfis/", "https://www.facebook.com/solucioncontableyfiscal.co/",
+    "sameAs": ["https://www.instagram.com/solucioncontableyfiscal.co/", "https://www.facebook.com/solucioncontableyfiscal.co/",
                "https://www.tiktok.com/@solucin.contable1", "https://www.youtube.com/channel/UC9xpKEirltQN0SBlPLFSmeg"],
 }
 
