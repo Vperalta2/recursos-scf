@@ -1,23 +1,34 @@
-/* Datos oficiales. Actualizado: 23 de noviembre de 2026.
+/* Datos oficiales. Actualizado: 20 de diciembre de 2026.
    Fuentes: Calendario Tributario 2026 DIAN (versión 1-jul-2026, Decreto 2229 de 2023),
    Res. DIAN 000238/2025 (UVT 2026), Res. DIAN 000193/2024 (UVT 2025),
+   proyecto de resolución DIAN del 25-nov-2026 (UVT 2027, pendiente de la resolución definitiva),
    Decretos 1469 y 1470 de 2025 (SMMLV y auxilio de transporte 2026),
-   Res. SFC 1707/2026 (usura noviembre 2026), art. 635 ET. */
+   acuerdo de la Comisión de Concertación del 15-dic-2026 (SMMLV y auxilio 2027, decretos pendientes),
+   Res. SFC 1908/2026 (usura diciembre 2026), art. 635 ET. */
 var SCF_DATA = {
-  actualizado: "23 de noviembre de 2026",
-  uvt: { 2025: 49799, 2026: 52374 },
+  actualizado: "20 de diciembre de 2026",
+  uvt: { 2025: 49799, 2026: 52374, 2027: 55673 },
+  // Valores vigentes hoy (se usan por defecto)
   smmlv: 1750905,
   auxTransporte: 249095,
-  usura: { mes: "noviembre de 2026", ea: 28.34, ibc: 18.89 },
+  // Valores por año para las calculadoras (el usuario puede cambiarlos en pantalla)
+  anios: {
+    2026: { uvt: 52374, smmlv: 1750905, aux: 249095, nota: "" },
+    2027: { uvt: 55673, smmlv: 1927746, aux: 294254,
+            nota: "Valores 2027: UVT del proyecto de resolución DIAN (25 de noviembre de 2026) y salario mínimo y auxilio del acuerdo del 15 de diciembre de 2026. Se confirman cuando salgan la resolución y los decretos." }
+  },
+  anioVigente: 2026,
+  usura: { mes: "diciembre de 2026", ea: 29.27, ibc: 19.51, resolucion: "Resolución Superfinanciera 1908 de 2026" },
   // Interés moratorio tributario (usura consumo y ordinario − 2 puntos), vigente al momento del pago
   moratorio: {
     "2026-01": 22.36, "2026-02": 23.23, "2026-03": 23.52, "2026-04": 24.76,
     "2026-05": 26.17, "2026-06": 26.79, "2026-07": 26.79, "2026-08": 27.66,
-    "2026-09": 27.24, "2026-10": 26.59,
-    "2026-11": 26.34
+    "2026-09": 27.24, "2026-10": 26.59, "2026-11": 26.34,
+    "2026-12": 27.27
   },
-  moratorioVigente: "2026-11",
-  sancionMinima: { 2026: 524000 },
+  moratorioVigente: "2026-12",
+  // Sanción mínima: 10 UVT redondeado a miles (art. 639 y 868 ET). 2027 con la UVT propuesta.
+  sancionMinima: { 2026: 524000, 2027: 557000 },
   // Dígitos en orden 1,2,3,4,5,6,7,8,9,0 → índice 0..9
   cal: {
     renta_gc: [

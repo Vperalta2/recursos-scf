@@ -216,3 +216,11 @@ a.card:hover { border-color: var(--gold); }
   .ledger > div { flex-direction: column; gap: 2px; }
   .ledger dd { text-align: left; white-space: normal; }
 }
+/* Año y valores editables (UVT, salario mínimo, auxilio) en las calculadoras */
+.grid3 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.params { border: 1px dashed var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; }
+.params > .fld-label { margin: 0; }
+@media (max-width: 520px) {
+  .grid3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .grid3 > :first-child { grid-column: 1 / -1; }
+}

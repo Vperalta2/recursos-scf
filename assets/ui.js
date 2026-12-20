@@ -13,11 +13,50 @@
   function fechaLarga(s) { var d = fechaObj(s); return d.getDate() + " de " + MESES[d.getMonth()] + " de " + d.getFullYear(); }
   function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
-  // Campos de dinero: separador de miles mientras se escribe
+  // Campos de dinero: separador de miles mientras se escribe, sin mover el cursor
+  // y dejando borrar un dígito aunque el cursor quede junto a un punto.
+  function esDig(c) { return c >= "0" && c <= "9"; }
+  function digitosAntes(str, i) { return str.slice(0, i).replace(/\D/g, "").length; }
+  function formatear(el, digCursor) {
+    var n = num(el), txt = n ? nf.format(n) : "";
+    el.value = txt; el._prev = txt;
+    if (digCursor == null || document.activeElement !== el) return;
+    var pos = 0, vistos = 0;
+    if (digCursor > 0) {
+      for (pos = 0; pos < txt.length; pos++) {
+        if (esDig(txt[pos]) && ++vistos === digCursor) { pos++; break; }
+      }
+    }
+    try { el.setSelectionRange(pos, pos); } catch (e) { /* algunos navegadores no lo permiten */ }
+  }
+  function setMoney(el, n) { if (!el) return; el.value = n ? nf.format(Math.round(n)) : ""; el._prev = el.value; }
   $$("input[data-money]").forEach(function (el) {
-    el.addEventListener("input", function () {
-      var n = num(el);
-      el.value = n ? nf.format(n) : "";
+    el._prev = el.value;
+    // Borrar o suprimir sobre un punto: se elimina el dígito vecino en lugar del punto
+    el.addEventListener("beforeinput", function (e) {
+      if (e.inputType !== "deleteContentBackward" && e.inputType !== "deleteContentForward") return;
+      var a = el.selectionStart, b = el.selectionEnd, v = el.value;
+      if (a == null || a !== b) return;
+      var atras = e.inputType === "deleteContentBackward", j = atras ? a - 1 : a;
+      if (j < 0 || j >= v.length || esDig(v[j])) return;
+      while (j >= 0 && j < v.length && !esDig(v[j])) j += atras ? -1 : 1;
+      if (j < 0 || j >= v.length) return;
+      e.preventDefault();
+      el.value = v.slice(0, j) + v.slice(j + 1);
+      try { el.setSelectionRange(j, j); } catch (err) { /* sin cursor */ }
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    el.addEventListener("input", function (e) {
+      var raw = el.value, p = el.selectionStart == null ? raw.length : el.selectionStart;
+      var prev = el._prev || "";
+      // Respaldo si el navegador no dejó cancelar el borrado: solo se borró un punto
+      if (raw.length === prev.length - 1 && raw.replace(/\D/g, "") === prev.replace(/\D/g, "")) {
+        if (e.inputType === "deleteContentForward") { raw = raw.slice(0, p) + raw.slice(p + 1); }
+        else if (p > 0) { raw = raw.slice(0, p - 1) + raw.slice(p); p = p - 1; }
+        el.value = raw;
+      }
+      var todos = raw.replace(/\D/g, ""), ceros = todos.match(/^0*/)[0].length;
+      formatear(el, Math.max(digitosAntes(raw, p) - ceros, 0));
     });
   });
 
@@ -131,14 +170,47 @@
       return [t.txt + " · tope " + nf.format(t.uvt) + " UVT", pesos(t.pesos) + (t.supera ? " · <em>superado</em>" : ""), t.supera ? "flag" : ""];
     }));
   }
+  // Valores del año (UVT, salario mínimo, auxilio): se cargan al elegir el año y se pueden cambiar
+  function notaAnio(box, anio) {
+    if (!box) return;
+    var P = S.params(anio);
+    box.textContent = P.nota || "";
+    box.hidden = !P.nota;
+  }
+  var rtAnio = $("#rt-anio");
+  function cargarAnioRet() {
+    var P = S.params(rtAnio.value);
+    setMoney($("#rt-uvt"), P.uvt); setMoney($("#rt-smm"), P.smmlv);
+    notaAnio($("#rt-nota"), rtAnio.value);
+  }
+  if (rtAnio) { rtAnio.addEventListener("change", cargarAnioRet); cargarAnioRet(); }
+  var prAnio = $("#pr-anio");
+  function cargarAnioPre() {
+    var P = S.params(prAnio.value);
+    setMoney($("#pr-smm"), P.smmlv); setMoney($("#pr-auxv"), P.aux);
+    notaAnio($("#pr-nota"), prAnio.value);
+  }
+  function anioDesdeCorte() {
+    var f = $("#pr-fin").value, y = f.slice(0, 4);
+    if (S.fechaValida(f) && D.anios[y] && prAnio.value !== y) { prAnio.value = y; cargarAnioPre(); }
+  }
+  if (prAnio) {
+    prAnio.addEventListener("change", cargarAnioPre);
+    $("#pr-fin").addEventListener("change", anioDesdeCorte);
+    cargarAnioPre(); anioDesdeCorte();
+  }
+
   // Retención
   function calcRet() {
+    var U = num($("#rt-uvt")), SM = num($("#rt-smm"));
+    if (!U || !SM) { $("#rt-res").innerHTML = '<p class="hint">Escribe el valor de la UVT y del salario mínimo del año.</p>'; return; }
     var r = S.retencionSalarios({
       salario: num($("#rt-sal")), otros: num($("#rt-otros")), depend: $("#rt-dep").checked,
       vivienda: num($("#rt-viv")), prepagada: num($("#rt-pre")), voluntarios: num($("#rt-vol"))
-    });
+    }, { uvt: U, smmlv: SM });
     var tr = r.rango.tarifa ? "(" + nf2.format(r.baseUVT) + " − " + r.rango.base + ") × " + Math.round(r.rango.tarifa * 100) + " %" + (r.rango.mas ? " + " + r.rango.mas + " UVT" : "") : "0 %";
     $("#rt-res").innerHTML = rows([
+      ["UVT usada · salario mínimo", pesos(r.uvt) + " · " + pesos(r.smmlv)],
       ["Ingresos laborales del mes", pesos(r.ingresos)],
       ["(−) Aporte obligatorio a salud 4 %", pesos(r.salud)],
       ["(−) Aporte obligatorio a pensión 4 %", pesos(r.pension)],
@@ -155,34 +227,57 @@
       ["Retención del mes", pesos(r.retencion), "total"]
     ]);
   }
-  // Intereses de mora
+  // Intereses de mora: meses con tasa publicada, tomados de los datos
+  var moMes = $("#mo-mes");
+  var MESES_TASA = Object.keys(D.moratorio).sort();
+  function etiquetaMes(k) { var p = k.split("-"); var m = MESES[+p[1] - 1]; return m.charAt(0).toUpperCase() + m.slice(1) + " " + p[0]; }
+  function mesSegunPago() {
+    var f = $("#mo-pago").value, k = f.slice(0, 7);
+    if (!S.fechaValida(f)) return;
+    moMes.value = D.moratorio[k] ? k : (k > MESES_TASA[MESES_TASA.length - 1] ? D.moratorioVigente : MESES_TASA[0]);
+  }
+  if (moMes) {
+    moMes.innerHTML = MESES_TASA.map(function (k) { return '<option value="' + k + '">' + etiquetaMes(k) + " · " + nf2.format(D.moratorio[k]) + " %</option>"; }).join("");
+    moMes.value = D.moratorioVigente;
+    $("#mo-pago").addEventListener("change", mesSegunPago);
+    mesSegunPago();
+  }
   function calcMora() {
     var mes = $("#mo-mes").value, tasa = D.moratorio[mes];
     var r = S.interesesMora(num($("#mo-cap")), $("#mo-venc").value, $("#mo-pago").value, tasa);
+    if (!r) { $("#mo-res").innerHTML = '<p class="hint">Elige la fecha de vencimiento y la fecha de pago.</p>'; return; }
+    var pago = $("#mo-pago").value.slice(0, 7);
+    var aviso = !D.moratorio[pago] ? ' <p class="hint">La tasa de ' + MESES[+pago.slice(5, 7) - 1] + " de " + pago.slice(0, 4) + " aún no se ha publicado; usamos la del mes elegido.</p>" : "";
     $("#mo-res").innerHTML = rows([
       ["Días de mora", nf.format(r.dias)],
       ["Tasa de interés moratorio (" + mes.split("-").reverse().join("/") + ")", nf2.format(tasa) + " % E.A."],
       ["Fórmula", "capital × tasa ÷ " + r.base + " × días"],
       ["Intereses de mora", pesos(r.interes), "sub"],
       ["Valor a pagar (redondeado a mil)", pesos(r.redondeado), "total"]
-    ]);
+    ]) + aviso;
   }
   // Sanción por extemporaneidad
   function calcSan() {
-    var r = S.sancionExtemporaneidad(num($("#sa-imp")), $("#sa-venc").value, $("#sa-pres").value, 2026);
+    var r = S.sancionExtemporaneidad(num($("#sa-imp")), $("#sa-venc").value, $("#sa-pres").value);
+    if (!r) { $("#sa-res").innerHTML = '<p class="hint">Elige la fecha de vencimiento y la de presentación.</p>'; return; }
+    var prop = D.anios[r.anio] && D.anios[r.anio].nota ? " · con la UVT propuesta" : "";
     $("#sa-res").innerHTML = rows([
       ["Meses o fracción de retraso", nf.format(r.meses)],
       ["5 % del impuesto por cada mes (tope 100 %)", pesos(r.calculada)],
-      ["Sanción mínima 2026 (10 UVT)", pesos(r.minima)],
+      ["Sanción mínima " + r.anio + " (10 UVT" + prop + ")", pesos(r.minima)],
       ["Sanción a pagar" + (r.aplicaMinima ? " · aplica la mínima" : ""), pesos(r.sancion), "total"]
     ]);
   }
   // Prestaciones
   function calcPre() {
-    var r = S.prestaciones(num($("#pr-sal")), $("#pr-ini").value, $("#pr-fin").value, $("#pr-aux").checked);
+    var SM = num($("#pr-smm"));
+    if (!SM) { $("#pr-res").innerHTML = '<p class="hint">Escribe el salario mínimo del año.</p>'; return; }
+    var conAux = $("#pr-aux").checked;
+    var r = S.prestaciones(num($("#pr-sal")), $("#pr-ini").value, $("#pr-fin").value, conAux, { smmlv: SM, aux: num($("#pr-auxv")) });
+    if (!r) { $("#pr-res").innerHTML = '<p class="hint">Elige las fechas: «Hasta» debe ser igual o posterior a «Desde».</p>'; return; }
     $("#pr-res").innerHTML = rows([
       ["Días trabajados (año de 360 días)", nf.format(r.dias)],
-      ["Auxilio de transporte incluido", r.aux ? pesos(r.aux) : "No aplica (salario > 2 SMMLV)"],
+      ["Auxilio de transporte incluido", r.aux ? pesos(r.aux) : (conAux ? "No aplica (salario > 2 SMMLV)" : "No incluido")],
       ["Cesantías", pesos(r.cesantias)],
       ["Intereses sobre cesantías (12 % anual)", pesos(r.intereses)],
       ["Prima de servicios del semestre (" + r.diasPrima + " días)", pesos(r.prima)],

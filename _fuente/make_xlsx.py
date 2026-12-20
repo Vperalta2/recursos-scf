@@ -155,7 +155,7 @@ def protect(ws):
 def props(wb, title, subject):
     wb.properties.creator = "Solución Contable y Fiscal S.A.S."
     wb.properties.title = title; wb.properties.subject = subject
-    wb.properties.keywords = "Solución Contable y Fiscal, Colombia, DIAN, 2026"
+    wb.properties.keywords = "Solución Contable y Fiscal, Colombia, DIAN, 2026, 2027"
 
 # ---------- 1. Calendario por NIT ----------
 def calendario():
@@ -257,6 +257,23 @@ def calendario():
 
 # ---------- 2. Retención por salarios ----------
 TABLA_383 = [(0, 95, 0, 0, 0), (95, 150, .19, 95, 0), (150, 360, .28, 150, 10), (360, 640, .33, 360, 69), (640, 945, .35, 640, 162), (945, 2300, .37, 945, 268), (2300, 999999999, .39, 2300, 770)]
+ANIOS = sorted(int(a) for a in D["anios"])          # [2026, 2027]
+NOTA_2027 = D["anios"]["2027"]["nota"]
+
+def tabla_anios(ws, row, filas, nota):
+    """Tabla editable de valores por año: Concepto | 2026 | 2027 (celdas amarillas)."""
+    for col, t in zip("BCD", ["Concepto"] + ANIOS):
+        c = ws[f"{col}{row}"]; c.value = t; c.font = F(10, True, "FFFFFF"); c.fill = fill(NAVY)
+        c.alignment = Alignment(horizontal="left" if col == "B" else "center"); c.number_format = "0"
+    for i, (txt, key) in enumerate(filas):
+        r = row + 1 + i; ws.row_dimensions[r].height = 21
+        label(ws, f"B{r}", txt, bold=True)
+        for j, a in enumerate(ANIOS): inp(ws.cell(row=r, column=3 + j), D["anios"][str(a)][key], PESOS)
+    r = row + 1 + len(filas)
+    ws.merge_cells(f"B{r}:{get_column_letter(ws.max_column if ws.max_column > 4 else 4)}{r}")
+    c = ws[f"B{r}"]; c.value = nota; c.font = F(9, False, MUTED, italic=True); c.alignment = Alignment(wrap_text=True, vertical="top")
+    ws.row_dimensions[r].height = 42
+    return r
 
 def retencion():
     wb = Workbook(); ws = wb.active; ws.title = "Retención"
@@ -264,36 +281,46 @@ def retencion():
     p = wb.create_sheet("Parámetros")
     props(wb, "Retención en la fuente por salarios 2026", "Procedimiento 1, art. 383 ET")
 
-    # Parámetros
-    setup(p, {"B": 24, "C": 16, "D": 16, "E": 16, "F": 16}, tab=GOLD)
-    header(p, 6, "Parámetros 2026", "Valores y tabla del art. 383 ET usados en los cálculos")
-    label(p, "B8", "UVT 2026", True); out(p["C8"], D["uvt"]["2026"], PESOS, True)
-    label(p, "B9", "Salario mínimo 2026", True); out(p["C9"], D["smmlv"], PESOS, True)
-    section(p, 11, 6, "Tabla art. 383 ET")
+    # Parámetros (editables: celdas amarillas)
+    setup(p, {"B": 26, "C": 16, "D": 16, "E": 16, "F": 16}, tab=GOLD)
+    header(p, 6, "Parámetros 2026 y 2027", "Valores por año y tabla del art. 383 ET · puedes cambiarlos si salen valores nuevos")
+    legend(p, 8, 6)
+    section(p, 10, 6, "Valores por año")
+    tabla_anios(p, 11, [("UVT", "uvt"), ("Salario mínimo", "smmlv")],
+                NOTA_2027 + " Si la resolución o el decreto traen otro valor, cámbialo aquí.")
+    section(p, 16, 6, "Tabla art. 383 ET")
     for col, t in zip("BCDEF", ["Desde (UVT)", "Hasta (UVT)", "Tarifa marginal", "Se resta (UVT)", "Se suma (UVT)"]):
-        c = p[f"{col}12"]; c.value = t; c.font = F(10, True, "FFFFFF"); c.fill = fill(NAVY); c.alignment = Alignment(horizontal="center")
+        c = p[f"{col}17"]; c.value = t; c.font = F(10, True, "FFFFFF"); c.fill = fill(NAVY); c.alignment = Alignment(horizontal="center")
     for i, t in enumerate(TABLA_383):
         for j, v in enumerate(t):
-            c = p.cell(row=13 + i, column=2 + j, value=v); c.border = ROW_LINE; c.alignment = Alignment(horizontal="center")
-            c.number_format = "0%" if j == 2 else "#,##0"
-            if i % 2: c.fill = fill(PAPER)
-    p["C19"].value = "En adelante"
-    footer(p, 21, 6)
+            c = p.cell(row=18 + i, column=2 + j); inp(c, v, "0%" if j == 2 else "#,##0")
+            c.font = F(11, False, NAVY); c.alignment = Alignment(horizontal="center")
+    p["C24"].value = "En adelante"
+    p.merge_cells("B25:F25")
+    p["B25"] = "Tabla vigente. Si se sanciona la reforma tributaria en trámite, actualiza los rangos y tarifas (de menor a mayor)."
+    p["B25"].font = F(9, False, MUTED, italic=True); p["B25"].alignment = Alignment(wrap_text=True, vertical="top"); p.row_dimensions[25].height = 30
+    footer(p, 26, 6)
     protect(p)
-    U, S, TBL = "Parámetros!$C$8", "Parámetros!$C$9", "Parámetros!$B$13:$F$19"
+    TBL = "Parámetros!$B$18:$F$24"
+    ANIO_HDR, UVT_ROW, SMM_ROW = "Parámetros!$C$11:$D$11", "Parámetros!$C$12:$D$12", "Parámetros!$C$13:$D$13"
+    def del_anio(fila, anio):
+        return f"INDEX({fila},MATCH({anio},{ANIO_HDR},0))"
 
     def ret_uvt(x):
-        return f"IF({x}<=95,0,({x}-VLOOKUP({x},{TBL},4,TRUE))*VLOOKUP({x},{TBL},3,TRUE)+VLOOKUP({x},{TBL},5,TRUE))"
-    def fsp(x):
+        return f"(({x}-VLOOKUP({x},{TBL},4,TRUE))*VLOOKUP({x},{TBL},3,TRUE)+VLOOKUP({x},{TBL},5,TRUE))"
+    def fsp(x, S):
         return f"{x}*IF({x}<4*{S},0,IF({x}<16*{S},1%,IF({x}<17*{S},1.2%,IF({x}<18*{S},1.4%,IF({x}<19*{S},1.6%,IF({x}<20*{S},1.8%,2%))))))"
+    dv_anio = lambda: DataValidation(type="list", formula1='"' + ",".join(str(a) for a in ANIOS) + '"', allow_blank=False,
+                                     showErrorMessage=True, error="Elige " + " o ".join(str(a) for a in ANIOS) + ".")
 
     # Hoja principal
     last = 4
     setup(ws, {"B": 58, "C": 20, "D": 30}, one_page=True)
-    header(ws, last, "Retención en la fuente por salarios 2026", "Procedimiento 1 · Arts. 383, 387 y 388 del Estatuto Tributario")
+    header(ws, last, "Retención en la fuente por salarios 2026 y 2027", "Procedimiento 1 · Arts. 383, 387 y 388 del Estatuto Tributario")
     legend(ws, 8, last)
     section(ws, 10, last, "Datos del empleado", 1)
-    inputs = [("salario", "Salario del mes", 15000000, PESOS, ""), ("otros", "Otros pagos laborales del mes", 0, PESOS, "Horas extra, comisiones, bonificaciones"),
+    inputs = [("anio", "Año del pago", D["anioVigente"], "0", "Carga la UVT y el salario mínimo de ese año"),
+              ("salario", "Salario del mes", 15000000, PESOS, ""), ("otros", "Otros pagos laborales del mes", 0, PESOS, "Horas extra, comisiones, bonificaciones"),
               ("dep", "¿Tiene dependientes?", "No", None, "Elige Sí o No · art. 387 ET"),
               ("viv", "Intereses de vivienda (mensual)", 0, PESOS, "Certificado del banco · art. 119 ET"),
               ("prep", "Medicina prepagada (mensual)", 0, PESOS, "Art. 387 ET"),
@@ -304,17 +331,21 @@ def retencion():
         label(ws, f"B{r}", text, note=note, note_ref=f"D{r}"); inp(ws[f"C{r}"], val, fmt)
     dv = DataValidation(type="list", formula1='"Sí,No"', allow_blank=False, showErrorMessage=True, error="Elige Sí o No.")
     ws.add_data_validation(dv); dv.add(R["dep"])
+    dva = dv_anio(); ws.add_data_validation(dva); dva.add(R["anio"])
     dvn = DataValidation(type="decimal", operator="greaterThanOrEqual", formula1="0", showErrorMessage=True, error="Escribe un valor en pesos, sin signos.")
     ws.add_data_validation(dvn)
     for k in ("salario", "otros", "viv", "prep", "afc"): dvn.add(R[k])
 
-    section(ws, 18, last, "Depuración de la base", 2)
+    section(ws, 19, last, "Depuración de la base", 2)
+    U, S = "$C$20", "$C$21"
     calc = [
+        ("uvt", "UVT del año", "=" + del_anio(UVT_ROW, "{anio}"), PESOS, False, "Cámbiala en la hoja «Parámetros»"),
+        ("smm", "Salario mínimo del año", "=" + del_anio(SMM_ROW, "{anio}"), PESOS, False, "Para el tope de 25 y el fondo de solidaridad"),
         ("ing", "Ingresos laborales", "=N({salario})+N({otros})", PESOS, False, ""),
         ("ibc", "Ingreso base de cotización (tope 25 SMMLV)", "=MIN({ing},25*" + S + ")", PESOS, False, ""),
         ("salud", "(−) Salud 4 %", "={ibc}*4%", PESOS, False, "Ingreso no constitutivo · art. 56 ET"),
         ("pens", "(−) Pensión 4 %", "={ibc}*4%", PESOS, False, "Art. 55 ET"),
-        ("fsp", "(−) Fondo de solidaridad pensional", "=" + fsp("{ibc}"), PESOS, False, "Desde 4 SMMLV"),
+        ("fsp", "(−) Fondo de solidaridad pensional", "=" + fsp("{ibc}", S), PESOS, False, "Desde 4 SMMLV"),
         ("neto", "Ingreso neto", "={ing}-{salud}-{pens}-{fsp}", PESOS, True, ""),
         ("ddep", "(−) Dependientes (10 %, máx. 32 UVT)", '=IF({dep}="Sí",MIN({ing}*10%,32*' + U + "),0)", PESOS, False, ""),
         ("dviv", "(−) Intereses de vivienda (máx. 100 UVT)", "=MIN(N({viv}),100*" + U + ")", PESOS, False, ""),
@@ -330,13 +361,14 @@ def retencion():
         ("ruvt", "Retención en UVT", "=" + ret_uvt("{buvt}"), "#,##0.00", False, ""),
     ]
     for i, (key, text, f, fmt, strong, note) in enumerate(calc):
-        r = 19 + i; R[key] = f"C{r}"
+        r = 20 + i; R[key] = f"C{r}"
         label(ws, f"B{r}", text, bold=strong, note=note, note_ref=f"D{r}")
         out(ws[f"C{r}"], f.format(**R), fmt, strong)
         for col in "BCD":
             ws[f"{col}{r}"].border = ROW_LINE
             if strong: ws[f"{col}{r}"].fill = fill(TINT)
-    r = 19 + len(calc) + 1
+    assert R["uvt"] == "C20" and R["smm"] == "C21"
+    r = 20 + len(calc) + 1
     result(ws, r, 2, 3, "Retención del mes", f"={R['ruvt']}*{U}", PESOS)
     ws[f"D{r}"].fill = fill(NAVY)
     footer(ws, r + 2, last, "Topes anuales aplicados en doceavas partes. Para varios empleados usa la hoja «Varios empleados».")
@@ -348,8 +380,16 @@ def retencion():
             "Renta exenta 25 %", "Límite 40 %", "Base gravable", "Base en UVT", "Retención del mes"]
     last = 1 + len(cols)
     setup(nom, {get_column_letter(2 + i): (26 if i == 0 else 15) for i in range(len(cols))}, landscape=True)
-    header(nom, last, "Retención por salarios 2026 · varios empleados", "Un empleado por fila: llena las columnas amarillas (B a H)")
+    header(nom, last, "Retención por salarios 2026 y 2027 · varios empleados", "Un empleado por fila: llena las columnas amarillas (B a H)")
     legend(nom, 8, last)
+    nom["B9"] = "Año del pago (para todos)"; nom["B9"].font = F(11, True, NAVY)
+    inp(nom["C9"], D["anioVigente"], "0"); dva2 = dv_anio(); nom.add_data_validation(dva2); dva2.add("C9")
+    nom["D9"] = "UVT"; nom["D9"].font = F(10, True, MUTED); nom["D9"].alignment = Alignment(horizontal="right")
+    out(nom["E9"], "=" + del_anio(UVT_ROW, "$C$9"), PESOS, True)
+    nom["F9"] = "Salario mínimo"; nom["F9"].font = F(10, True, MUTED); nom["F9"].alignment = Alignment(horizontal="right")
+    out(nom["G9"], "=" + del_anio(SMM_ROW, "$C$9"), PESOS, True)
+    nom.row_dimensions[9].height = 24
+    U, S = "$E$9", "$G$9"
     hdr = 10
     for i, t in enumerate(cols):
         c = nom.cell(row=hdr, column=2 + i, value=t); c.font = F(10, True, "FFFFFF" if i < 7 else NAVY)
@@ -367,7 +407,7 @@ def retencion():
         nom[I] = g(f"N({Cc})+N({Dd})")
         nom[J] = g(f"MIN({I},25*{S})")
         nom[K] = g(f"{J}*8%")
-        nom[L] = g(fsp(J))
+        nom[L] = g(fsp(J, S))
         nom[M] = g(f"{I}-{K}-{L}")
         nom[N] = g(f'IF({E}="Sí",MIN({I}*10%,32*{U}),0)+MIN(N({Fc}),100*{U})+MIN(N({G}),16*{U})+MIN(N({H}),{I}*30%,3800*{U}/12)')
         nom[O] = g(f"MIN(MAX({M}-{N},0)*25%,790*{U}/12)")
@@ -403,10 +443,10 @@ def dias360(a, b):
 def prestaciones():
     wb = Workbook(); ws = wb.active; ws.title = "Prestaciones"
     nom = wb.create_sheet("Varios empleados")
-    props(wb, "Liquidador de prestaciones sociales 2026", "Cesantías, intereses, prima y vacaciones")
+    props(wb, "Liquidador de prestaciones sociales 2026 y 2027", "Cesantías, intereses, prima y vacaciones")
     last = 4
     setup(ws, {"B": 56, "C": 20, "D": 30}, one_page=True)
-    header(ws, last, "Liquidador de prestaciones sociales 2026", "Cesantías, intereses, prima de servicios y vacaciones")
+    header(ws, last, "Liquidador de prestaciones sociales 2026 y 2027", "Cesantías, intereses, prima de servicios y vacaciones")
     legend(ws, 8, last)
     section(ws, 10, last, "Datos del trabajador", 1)
     R = {}
@@ -419,12 +459,17 @@ def prestaciones():
     dvc = DataValidation(type="custom", formula1=f"{R['cor']}>={R['ini']}", showErrorMessage=True, error="La fecha de corte debe ser igual o posterior a la de inicio.")
     ws.add_data_validation(dvd); ws.add_data_validation(dvc); dvd.add(R["ini"]); dvc.add(R["cor"])
 
-    section(ws, 15, last, "Valores 2026", 2)
-    label(ws, "B16", "Salario mínimo 2026"); out(ws["C16"], D["smmlv"], PESOS); R["smm"] = "$C$16"
-    label(ws, "B17", "Auxilio de transporte 2026"); out(ws["C17"], D["auxTransporte"], PESOS); R["aux"] = "$C$17"
+    section(ws, 15, last, "Valores por año", 2)
+    tabla_anios(ws, 16, [("Salario mínimo", "smmlv"), ("Auxilio de transporte", "aux")],
+                "Se usan los del año de la fecha de corte. " + NOTA_2027 + " Si el decreto trae otro valor, cámbialo aquí.")
+    # Desde 2027 se usan los valores de la columna 2027
+    SMM_F = lambda cor: f"IF(YEAR({cor})>={ANIOS[-1]},$D$17,$C$17)"
+    AUX_F = lambda cor: f"IF(YEAR({cor})>={ANIOS[-1]},$D$18,$C$18)"
 
-    section(ws, 19, last, "Liquidación", 3)
+    section(ws, 21, last, "Liquidación", 3)
     calc = [
+        ("smm", "Salario mínimo del año de corte", "=" + SMM_F("{cor}"), PESOS, ""),
+        ("aux", "Auxilio de transporte del año de corte", "=" + AUX_F("{cor}"), PESOS, ""),
         ("auxi", "Auxilio de transporte incluido", "=IF({sal}<=2*{smm},{aux},0)", PESOS, "Solo si gana hasta 2 SMMLV"),
         ("base", "Base para cesantías y prima", "={sal}+{auxi}", PESOS, ""),
         ("dias", "Días trabajados", "=" + dias360("{ini}", "{cor}"), "0", "Año de 360 días"),
@@ -436,10 +481,10 @@ def prestaciones():
         ("vac", "Vacaciones (15 días hábiles por año)", "={sal}*{dias}/720", PESOS, "Art. 186 CST · sin auxilio"),
     ]
     for i, (k, t, f, fmt, note) in enumerate(calc):
-        r = 20 + i; R[k] = f"C{r}"
+        r = 22 + i; R[k] = f"C{r}"
         label(ws, f"B{r}", t, note=note, note_ref=f"D{r}"); out(ws[f"C{r}"], f.format(**R), fmt)
         for col in "BCD": ws[f"{col}{r}"].border = ROW_LINE
-    r = 20 + len(calc) + 1
+    r = 22 + len(calc) + 1
     result(ws, r, 2, 3, "Total prestaciones", f"={R['ces']}+{R['int']}+{R['pri']}+{R['vac']}", PESOS)
     ws[f"D{r}"].fill = fill(NAVY)
     footer(ws, r + 2, last, "Supone que no se han pagado cesantías ni tomado vacaciones en el período. Para varios trabajadores usa la hoja «Varios empleados».")
@@ -450,7 +495,7 @@ def prestaciones():
             "Inicio semestre", "Días prima", "Cesantías", "Intereses (12 %)", "Prima", "Vacaciones", "Total"]
     last = 1 + len(cols)
     setup(nom, {get_column_letter(2 + i): (26 if i == 0 else 14) for i in range(len(cols))}, landscape=True)
-    header(nom, last, "Prestaciones sociales 2026 · varios trabajadores", "Un trabajador por fila: llena las columnas amarillas (B a E)")
+    header(nom, last, "Prestaciones sociales 2026 y 2027 · varios trabajadores", "Un trabajador por fila: llena las columnas amarillas (B a E)")
     legend(nom, 8, last)
     hdr = 10
     for i, t in enumerate(cols):
@@ -459,7 +504,8 @@ def prestaciones():
     nom.row_dimensions[hdr].height = 34
     first, n_emp = hdr + 1, 30
     lastr = first + n_emp - 1
-    SMM, AUX = "Prestaciones!$C$16", "Prestaciones!$C$17"
+    SMM_N = lambda cor: f"IF(YEAR({cor})>={ANIOS[-1]},Prestaciones!$D$17,Prestaciones!$C$17)"
+    AUX_N = lambda cor: f"IF(YEAR({cor})>={ANIOS[-1]},Prestaciones!$D$18,Prestaciones!$C$18)"
     for k in range(n_emp):
         r = first + k
         B, Cc, Dd, E, Fc, G, H, I, J, K, L, M, N, O = (f"{get_column_letter(2 + i)}{r}" for i in range(14))
@@ -467,7 +513,7 @@ def prestaciones():
             nom[B] = f"Trabajador {k + 1}"; nom[Cc] = [D["smmlv"], 4200000][k]
             nom[Dd] = [dt.date(2026, 1, 1), dt.date(2026, 3, 16)][k]; nom[E] = dt.date(2026, 10, 31)
         g = lambda f: f'=IF(OR(N({Cc})=0,N({Dd})=0,N({E})=0),"",{f})'
-        nom[Fc] = g(f"IF({Cc}<=2*{SMM},{AUX},0)")
+        nom[Fc] = g(f"IF({Cc}<=2*{SMM_N(E)},{AUX_N(E)},0)")
         nom[G] = g(f"{Cc}+{Fc}")
         nom[H] = g(dias360(Dd, E))
         nom[I] = g(f"MAX({Dd},IF(MONTH({E})<=6,DATE(YEAR({E}),1,1),DATE(YEAR({E}),7,1)))")
@@ -494,7 +540,7 @@ def prestaciones():
     nom.row_dimensions[tr].height = 24
     nom.freeze_panes = f"C{first}"
     nom.print_title_rows = f"{hdr}:{hdr}"
-    footer(nom, tr + 2, last, "Mismo cálculo de la hoja «Prestaciones». Salario mínimo y auxilio de transporte tomados de esa hoja.")
+    footer(nom, tr + 2, last, "Mismo cálculo de la hoja «Prestaciones». Salario mínimo y auxilio de transporte del año de cada fecha de corte, tomados de esa hoja.")
     protect(nom)
     wb.save(OUT / "liquidador-prestaciones-sociales-2026.xlsx")
 

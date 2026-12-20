@@ -42,6 +42,14 @@ var SCF = (function (D) {
     return out;
   }
 
+  // ---------- Parámetros por año (UVT, salario mínimo, auxilio) ----------
+  function params(anio) {
+    var a = D.anios && D.anios[anio];
+    if (a) return { uvt: a.uvt, smmlv: a.smmlv, aux: a.aux, nota: a.nota || "" };
+    return { uvt: D.uvt[anio] || D.uvt[D.anioVigente || 2026], smmlv: D.smmlv, aux: D.auxTransporte, nota: "" };
+  }
+  function fechaValida(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")) && !isNaN(parseISO(s)); }
+
   // ---------- Utilidades ----------
   function redMil(v) { return Math.round(v / 1000) * 1000; }
   function diasEntre(a, b) { return Math.round((parseISO(b) - parseISO(a)) / 86400000); }
@@ -101,8 +109,8 @@ var SCF = (function (D) {
     }
     return { rango: TABLA383[0], uvt: 0 };
   }
-  function fsp(ibc) {
-    var s = D.smmlv, x = ibc / s;
+  function fsp(ibc, smmlv) {
+    var s = smmlv || D.smmlv, x = ibc / s;
     if (x < 4) return 0;
     if (x < 16) return 0.01;
     if (x < 17) return 0.012;
@@ -112,11 +120,13 @@ var SCF = (function (D) {
     return 0.02;
   }
   // v: { salario, otros, depend, vivienda, prepagada, voluntarios }
-  function retencionSalarios(v) {
-    var U = D.uvt[2026];
+  // p: { uvt, smmlv } del año del pago (por defecto, los del año vigente)
+  function retencionSalarios(v, p) {
+    var P = params(D.anioVigente || 2026);
+    var U = (p && +p.uvt) || P.uvt, SM = (p && +p.smmlv) || P.smmlv;
     var ingresos = (+v.salario || 0) + (+v.otros || 0);
-    var ibc = Math.min(ingresos, 25 * D.smmlv);
-    var salud = ibc * 0.04, pension = ibc * 0.04, solidaridad = ibc * fsp(ibc);
+    var ibc = Math.min(ingresos, 25 * SM);
+    var salud = ibc * 0.04, pension = ibc * 0.04, solidaridad = ibc * fsp(ibc, SM);
     var incr = salud + pension + solidaridad;
     var neto = ingresos - incr;
     var dDep = v.depend ? Math.min(ingresos * 0.10, 32 * U) : 0;
@@ -136,12 +146,14 @@ var SCF = (function (D) {
     return {
       ingresos: ingresos, salud: salud, pension: pension, solidaridad: solidaridad, incr: incr, neto: neto,
       dDep: dDep, dViv: dViv, dPre: dPre, vol: vol, exenta25: exenta25, totalBeneficios: totalBeneficios,
-      limite: limite, aplicados: aplicados, base: base, baseUVT: baseUVT, rango: t.rango, retUVT: t.uvt, retencion: ret
+      limite: limite, aplicados: aplicados, base: base, baseUVT: baseUVT, rango: t.rango, retUVT: t.uvt, retencion: ret,
+      uvt: U, smmlv: SM
     };
   }
 
   // ---------- Intereses de mora (arts. 634 y 635 ET) ----------
   function interesesMora(capital, venc, pago, tasaEA) {
+    if (!fechaValida(venc) || !fechaValida(pago) || !(tasaEA > 0)) return null;
     var dias = Math.max(diasEntre(venc, pago), 0);
     var anio = parseISO(pago).getFullYear();
     var base = (anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0)) ? 366 : 365;
@@ -150,19 +162,27 @@ var SCF = (function (D) {
   }
 
   // ---------- Sanción por extemporaneidad antes de emplazamiento (art. 641 ET) ----------
+  // La sanción mínima es la del año en que se presenta la declaración (10 UVT de ese año)
   function sancionExtemporaneidad(impuesto, venc, pres, anioSancionMinima) {
+    if (!fechaValida(venc) || !fechaValida(pres)) return null;
+    var anio = anioSancionMinima || parseISO(pres).getFullYear();
+    if (!D.sancionMinima[anio] && !D.uvt[anio]) anio = D.anioVigente || 2026;
     var meses = mesesOFraccion(venc, pres);
     var imp = +impuesto || 0;
     var calculada = Math.min(imp * 0.05 * meses, imp);
-    var minima = D.sancionMinima[anioSancionMinima || 2026];
+    var minima = D.sancionMinima[anio] || redMil(10 * D.uvt[anio]);
     var sancion = Math.max(calculada, minima);
-    return { meses: meses, calculada: calculada, minima: minima, sancion: redMil(sancion), aplicaMinima: calculada < minima };
+    return { meses: meses, calculada: calculada, minima: minima, anio: anio, sancion: redMil(sancion), aplicaMinima: calculada < minima };
   }
 
   // ---------- Prestaciones sociales (CST arts. 249, 306, 186; Ley 52 de 1975) ----------
-  function prestaciones(salario, desde, hasta, conAux) {
+  // p: { smmlv, aux } del año de la fecha de corte (por defecto, los del año vigente)
+  function prestaciones(salario, desde, hasta, conAux, p) {
+    if (!fechaValida(desde) || !fechaValida(hasta) || hasta < desde) return null;
+    var P = params(D.anioVigente || 2026);
+    var SM = (p && +p.smmlv) || P.smmlv, AUX = (p && p.aux != null && p.aux !== "") ? +p.aux : P.aux;
     var sal = +salario || 0;
-    var aux = conAux && sal <= 2 * D.smmlv ? D.auxTransporte : 0;
+    var aux = conAux && sal <= 2 * SM ? AUX : 0;
     var base = sal + aux;
     var dias = dias360(desde, hasta);
     var H = parseISO(hasta);
@@ -177,6 +197,7 @@ var SCF = (function (D) {
   }
 
   return {
+    params: params, fechaValida: fechaValida,
     vencimientos: vencimientos, debeDeclarar: debeDeclarar, retencionSalarios: retencionSalarios,
     interesesMora: interesesMora, sancionExtemporaneidad: sancionExtemporaneidad, prestaciones: prestaciones,
     dias360: dias360, mesesOFraccion: mesesOFraccion, diasEntre: diasEntre, redMil: redMil, tabla383: tabla383, TABLA383: TABLA383

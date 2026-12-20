@@ -23,7 +23,9 @@ CSS = (SRC / "site.css").read_text()
 DATA_JS = (SRC / "data.js").read_text()
 CALC_JS = (SRC / "calc.js").read_text()
 UI_JS = (SRC / "ui.js").read_text()
-LOGO96 = base64.b64encode((ROOT / "assets/logo-96.png").read_bytes()).decode()
+# Logos: _fuente/assets si existe; si no, los publicados en la raíz del repo
+ASSETS = next(p for p in (ROOT / "assets", ROOT.parent / "assets") if (p / "logo-96.png").exists())
+LOGO96 = base64.b64encode((ASSETS / "logo-96.png").read_bytes()).decode()
 # Versión de los archivos para que el navegador no use una copia vieja después de publicar.
 VER = hashlib.sha1((CSS + DATA_JS + CALC_JS + UI_JS).encode()).hexdigest()[:8]
 
@@ -55,18 +57,9 @@ def cta_footer(prefix):
   <div class="btns"><a class="btn btn-gold" href="{WA}" target="_blank" rel="noopener">Escríbenos por WhatsApp</a><a class="btn btn-ghost" href="{FORM_CONTACTO}" target="_blank" rel="noopener">Solicita asesoría</a></div>
 </div></section>
 <footer class="foot"><div class="wrap">
-  <p>La información de este sitio es de referencia y no reemplaza la asesoría profesional. Fechas del Calendario Tributario 2026 de la DIAN (versión del 1 de julio de 2026). Tasas y valores actualizados al 23 de noviembre de 2026.</p>
+  <p>La información de este sitio es de referencia y no reemplaza la asesoría profesional. Fechas del Calendario Tributario 2026 de la DIAN (versión del 1 de julio de 2026). Tasas y valores actualizados al 20 de diciembre de 2026. Los valores de 2027 marcados como propuestos o acordados se confirman cuando salgan la resolución de la DIAN y los decretos.</p>
   <p>SOLUCION CONTABLE Y FISCAL S.A.S. · Vía 40 #73-290, Edificio Mix, Oficina 612, Barranquilla · WhatsApp <span class="num">300 507 4934</span> · solucontfisc@gmail.com · <a href="{MAIN}" target="_blank" rel="noopener">solucioncontableyfiscal.com</a> · <a href="{prefix}politica-de-datos.html">Política de tratamiento de datos</a></p>
 </div></footer>'''
-
-def mora_options():
-    meses = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre"]
-    out = []
-    for i, m in enumerate(meses, 1):
-        k = f"2026-{i:02d}"
-        sel = " selected" if k == "2026-11" else ""
-        out.append(f'<option value="{k}"{sel}>{m.capitalize()} 2026</option>')
-    return "".join(out)
 
 def index_body(prefix, logo_src):
     return header(prefix, logo_src) + f'''
@@ -99,21 +92,22 @@ def index_body(prefix, logo_src):
     </form>
     <div class="next" id="cal-next" aria-live="polite"></div>
     <div id="cal-res"></div>
-    <p class="note">Renta 2026 corresponde al año gravable 2025. Las declaraciones de activos en el exterior vencen en las mismas fechas de renta. El calendario 2027 se publica en diciembre.</p>
+    <p class="note">Renta 2026 corresponde al año gravable 2025. Las declaraciones de activos en el exterior vencen en las mismas fechas de renta. La DIAN publica el calendario 2027 a finales de diciembre; lo cargaremos apenas salga.</p>
   </div>
 </div></section>
 
 <section class="section" id="indicadores"><div class="wrap">
-  <div class="sec-head"><span class="eyebrow">Indicadores · actualizados al 23 de noviembre de 2026</span><h2>Cifras que usas todos los meses</h2></div>
+  <div class="sec-head"><span class="eyebrow">Indicadores · actualizados al 20 de diciembre de 2026</span><h2>Cifras que usas todos los meses</h2></div>
   <div class="ind-grid">
-    <div class="ind"><span class="ind-k">UVT 2026</span><span class="ind-v">$52.374</span><span class="ind-s">Resolución DIAN 000238 de 2025</span></div>
-    <div class="ind"><span class="ind-k">UVT 2025</span><span class="ind-v">$49.799</span><span class="ind-s">Resolución DIAN 000193 de 2024</span></div>
-    <div class="ind"><span class="ind-k">Salario mínimo 2026</span><span class="ind-v">$1.750.905</span><span class="ind-s">Decreto 1469 de 2025 · el Consejo de Estado levantó su suspensión en julio de 2026</span></div>
-    <div class="ind"><span class="ind-k">Auxilio de transporte 2026</span><span class="ind-v">$249.095</span><span class="ind-s">Decreto 1470 de 2025</span></div>
-    <div class="ind"><span class="ind-k">Interés moratorio DIAN · noviembre</span><span class="ind-v">26,34 %</span><span class="ind-s">Efectiva anual · tasa de usura menos 2 puntos (art. 635 ET)</span></div>
-    <div class="ind"><span class="ind-k">Tasa de usura · noviembre</span><span class="ind-v">28,34 %</span><span class="ind-s">Consumo y ordinario · Resolución Superfinanciera 1707 de 2026</span></div>
-    <div class="ind"><span class="ind-k">Interés bancario corriente · noviembre</span><span class="ind-v">18,89 %</span><span class="ind-s">Efectiva anual · consumo y ordinario</span></div>
-    <div class="ind"><span class="ind-k">Sanción mínima 2026</span><span class="ind-v">$524.000</span><span class="ind-s">10 UVT · art. 639 ET</span></div>
+    <div class="ind"><span class="ind-k">Salario mínimo 2027</span><span class="ind-v">$1.927.746</span><span class="ind-s">+10,1 % · acuerdo de concertación del 15 de diciembre de 2026 · rige desde el 1 de enero · decreto pendiente de publicación</span></div>
+    <div class="ind"><span class="ind-k">Auxilio de transporte 2027</span><span class="ind-v">$294.254</span><span class="ind-s">+18,13 % · para quienes ganan hasta 2 salarios mínimos ($3.855.492)</span></div>
+    <div class="ind"><span class="ind-k">UVT 2027 · propuesta</span><span class="ind-v">$55.673</span><span class="ind-s">+6,30 % · proyecto de resolución DIAN del 25 de noviembre de 2026 · falta la resolución definitiva</span></div>
+    <div class="ind"><span class="ind-k">UVT 2026</span><span class="ind-v">$52.374</span><span class="ind-s">Resolución DIAN 000238 de 2025 · rige hasta el 31 de diciembre y para la renta del año gravable 2026</span></div>
+    <div class="ind"><span class="ind-k">Salario mínimo 2026</span><span class="ind-v">$1.750.905</span><span class="ind-s">Decreto 1469 de 2025 · auxilio de transporte $249.095 (Decreto 1470 de 2025)</span></div>
+    <div class="ind"><span class="ind-k">Sanción mínima</span><span class="ind-v">$524.000</span><span class="ind-s">10 UVT de 2026 · art. 639 ET · en 2027 sería $557.000 con la UVT propuesta</span></div>
+    <div class="ind"><span class="ind-k">Interés moratorio DIAN · diciembre</span><span class="ind-v">27,27 %</span><span class="ind-s">Efectiva anual · tasa de usura menos 2 puntos (art. 635 ET)</span></div>
+    <div class="ind"><span class="ind-k">Tasa de usura · diciembre</span><span class="ind-v">29,27 %</span><span class="ind-s">Consumo y ordinario · Resolución Superfinanciera 1908 de 2026</span></div>
+    <div class="ind"><span class="ind-k">Interés bancario corriente · diciembre</span><span class="ind-v">19,51 %</span><span class="ind-s">Efectiva anual · consumo y ordinario</span></div>
   </div>
 </div></section>
 
@@ -129,14 +123,22 @@ def index_body(prefix, logo_src):
   </div>
 
   <div class="panel" role="tabpanel" id="rt" aria-labelledby="t-rt">
-    <form id="f-rt"><h3>Retención en la fuente por salarios</h3><p class="src">Procedimiento 1 · arts. 383, 387 y 388 ET · UVT 2026</p>
+    <form id="f-rt"><h3>Retención en la fuente por salarios</h3><p class="src">Procedimiento 1 · arts. 383, 387 y 388 ET</p>
+      <div class="params"><span class="fld-label">Valores del año · se cargan solos y puedes cambiarlos</span>
+        <div class="grid3">
+          <label class="field" for="rt-anio"><span>Año del pago</span><select id="rt-anio"><option value="2026" selected>2026</option><option value="2027">2027</option></select></label>
+          <label class="field" for="rt-uvt"><span>UVT</span><input type="text" inputmode="numeric" data-money id="rt-uvt" value="52.374"></label>
+          <label class="field" for="rt-smm"><span>Salario mínimo</span><input type="text" inputmode="numeric" data-money id="rt-smm" value="1.750.905"></label>
+        </div>
+        <p class="src" id="rt-nota" hidden></p>
+      </div>
       <label class="field" for="rt-sal"><span>Salario del mes</span><input type="text" inputmode="numeric" data-money id="rt-sal" value="15.000.000"></label>
       <label class="field" for="rt-otros"><span>Otros pagos laborales del mes (horas extra, comisiones)</span><input type="text" inputmode="numeric" data-money id="rt-otros" value=""></label>
       <label class="check" for="rt-dep"><input type="checkbox" id="rt-dep"> Tengo dependientes económicos</label>
       <label class="field" for="rt-viv"><span>Intereses de crédito de vivienda (promedio mensual)</span><input type="text" inputmode="numeric" data-money id="rt-viv" value=""></label>
       <label class="field" for="rt-pre"><span>Medicina prepagada (pago mensual)</span><input type="text" inputmode="numeric" data-money id="rt-pre" value=""></label>
       <label class="field" for="rt-vol"><span>Aportes voluntarios a pensión o AFC del mes</span><input type="text" inputmode="numeric" data-money id="rt-vol" value=""></label>
-      <p class="src">Salario ordinario. Los topes anuales se aplican en doceavas partes. No incluye salario integral ni pagos por indemnización.</p>
+      <p class="src">Salario ordinario. Los topes anuales se aplican en doceavas partes. No incluye salario integral ni pagos por indemnización. Usa la tabla del art. 383 vigente; si se sanciona la reforma tributaria en trámite, la actualizaremos.</p>
     </form>
     <div id="rt-res" aria-live="polite"></div>
   </div>
@@ -161,8 +163,8 @@ def index_body(prefix, logo_src):
         <label class="field" for="mo-venc"><span>Fecha de vencimiento</span><input type="date" id="mo-venc" value="2026-07-24"></label>
         <label class="field" for="mo-pago"><span>Fecha de pago</span><input type="date" id="mo-pago" value="2026-10-23" data-today></label>
       </div>
-      <label class="field" for="mo-mes"><span>Mes del pago (define la tasa)</span><select id="mo-mes">{mora_options()}</select></label>
-      <p class="src">Los intereses se calculan sobre el impuesto, no sobre las sanciones. La tasa de diciembre se publica a fin de mes.</p>
+      <label class="field" for="mo-mes"><span>Mes del pago (define la tasa)</span><select id="mo-mes"></select></label>
+      <p class="src">Los intereses se calculan sobre el impuesto, no sobre las sanciones. La tasa de cada mes la publica la Superfinanciera a fin del mes anterior; la de enero de 2027 sale a finales de diciembre.</p>
     </form>
     <div id="mo-res" aria-live="polite"></div>
   </div>
@@ -186,7 +188,15 @@ def index_body(prefix, logo_src):
         <label class="field" for="pr-ini"><span>Desde</span><input type="date" id="pr-ini" value="2026-01-01"></label>
         <label class="field" for="pr-fin"><span>Hasta</span><input type="date" id="pr-fin" value="2026-10-23" data-today></label>
       </div>
-      <label class="check" for="pr-aux"><input type="checkbox" id="pr-aux" checked> Incluir auxilio de transporte (salario hasta 2 SMMLV)</label>
+      <div class="params"><span class="fld-label">Valores del año de la fecha «Hasta» · puedes cambiarlos</span>
+        <div class="grid3">
+          <label class="field" for="pr-anio"><span>Año</span><select id="pr-anio"><option value="2026" selected>2026</option><option value="2027">2027</option></select></label>
+          <label class="field" for="pr-smm"><span>Salario mínimo</span><input type="text" inputmode="numeric" data-money id="pr-smm" value="1.750.905"></label>
+          <label class="field" for="pr-auxv"><span>Auxilio de transporte</span><input type="text" inputmode="numeric" data-money id="pr-auxv" value="249.095"></label>
+        </div>
+        <p class="src" id="pr-nota" hidden></p>
+      </div>
+      <label class="check" for="pr-aux"><input type="checkbox" id="pr-aux" checked> Incluir auxilio de transporte (salario hasta 2 salarios mínimos)</label>
       <p class="src">Supone que no se han pagado cesantías ni tomado vacaciones en el período. Salario fijo, sin recargos ni comisiones.</p>
     </form>
     <div id="pr-res" aria-live="polite"></div>
@@ -194,7 +204,7 @@ def index_body(prefix, logo_src):
 
   <div class="panel" role="tabpanel" id="uvt" aria-labelledby="t-uvt" hidden>
     <form id="f-uvt"><h3>Conversor de UVT</h3><p class="src">Art. 868 ET</p>
-      <label class="field" for="uvt-anio"><span>Año</span><select id="uvt-anio"><option value="2026" selected>2026 · $52.374</option><option value="2025">2025 · $49.799</option></select></label>
+      <label class="field" for="uvt-anio"><span>Año</span><select id="uvt-anio"><option value="2027">2027 · $55.673 (propuesta)</option><option value="2026" selected>2026 · $52.374</option><option value="2025">2025 · $49.799</option></select></label>
       <label class="field" for="uvt-pesos"><span>Pesos a UVT</span><input type="text" inputmode="numeric" data-money id="uvt-pesos" value="1.000.000"></label>
       <label class="field" for="uvt-uvt"><span>UVT a pesos</span><input type="number" step="0.01" min="0" id="uvt-uvt" value="10"></label>
     </form>
@@ -205,6 +215,7 @@ def index_body(prefix, logo_src):
 <section class="section" id="articulos"><div class="wrap">
   <div class="sec-head"><span class="eyebrow">Artículos</span><h2>Lo que cambió y lo que viene</h2></div>
   <div class="cards3">
+    <a class="card" href="{prefix}articulos/cambios-2027-salario-minimo-uvt-reforma.html"><span class="tag">Novedades 2027</span><h3>Cambios para 2027: salario mínimo, UVT, tasas y la reforma en trámite</h3><p>Lo que ya se acordó, lo que está propuesto y lo que sigue pendiente para el 1 de enero.</p><span class="meta">20 de diciembre de 2026 · 5 min</span><span class="go">Leer artículo</span></a>
     <a class="card" href="{prefix}articulos/vencimientos-noviembre-2026.html"><span class="tag">Calendario</span><h3>Vencimientos tributarios de noviembre de 2026</h3><p>Retención, IVA bimestral y anticipos del Régimen Simple vencen entre el 11 y el 25 de noviembre.</p><span class="meta">23 de octubre de 2026 · 3 min</span><span class="go">Leer artículo</span></a>
     <a class="card" href="{prefix}articulos/quien-debe-declarar-renta-2027.html"><span class="tag">Renta personas naturales</span><h3>¿Quién debe declarar renta en 2027 por el año 2026?</h3><p>Los topes en UVT y en pesos con la UVT de 2026, y qué revisar desde ya.</p><span class="meta">23 de octubre de 2026 · 4 min</span><span class="go">Leer artículo</span></a>
   </div>
@@ -214,8 +225,8 @@ def index_body(prefix, logo_src):
   <div class="sec-head"><span class="eyebrow">Formatos en Excel</span><h2>Plantillas listas para usar</h2><p class="lede">Gratis. Te pedimos tu nombre y tu WhatsApp; al enviar el formulario aparece el enlace de descarga.</p></div>
   <div class="cards3">
     <div class="card"><span class="tag">Excel · fórmulas</span><h3>Calendario tributario 2026 por NIT</h3><p>Escribe tus dos últimos dígitos y la hoja te muestra todas tus fechas, tu próximo vencimiento y cuáles vencen pronto.</p><a class="btn btn-primary" href="{FORM_FORMATOS}" target="_blank" rel="noopener">Descargar gratis</a></div>
-    <div class="card"><span class="tag">Excel · fórmulas</span><h3>Retención en la fuente por salarios 2026</h3><p>Depuración completa del procedimiento 1 con los topes de 2026, y una hoja para calcular hasta 30 empleados a la vez.</p><a class="btn btn-primary" href="{FORM_FORMATOS}" target="_blank" rel="noopener">Descargar gratis</a></div>
-    <div class="card"><span class="tag">Excel · fórmulas</span><h3>Liquidador de prestaciones sociales 2026</h3><p>Cesantías, intereses, prima y vacaciones con el salario mínimo y el auxilio de transporte de 2026, para uno o varios trabajadores.</p><a class="btn btn-primary" href="{FORM_FORMATOS}" target="_blank" rel="noopener">Descargar gratis</a></div>
+    <div class="card"><span class="tag">Excel · fórmulas</span><h3>Retención en la fuente por salarios 2026 y 2027</h3><p>Depuración completa del procedimiento 1. Eliges el año y los valores de UVT y salario mínimo se pueden editar. Incluye una hoja para 30 empleados.</p><a class="btn btn-primary" href="{FORM_FORMATOS}" target="_blank" rel="noopener">Descargar gratis</a></div>
+    <div class="card"><span class="tag">Excel · fórmulas</span><h3>Liquidador de prestaciones sociales 2026 y 2027</h3><p>Cesantías, intereses, prima y vacaciones. Toma el salario mínimo y el auxilio del año de la fecha de corte, y puedes editarlos. Para uno o varios trabajadores.</p><a class="btn btn-primary" href="{FORM_FORMATOS}" target="_blank" rel="noopener">Descargar gratis</a></div>
   </div>
 </div></section>
 </main>
@@ -231,6 +242,53 @@ def table(head, rows, num_cols=()):
     return f'<div class="tbl"><table><thead><tr>{th}</tr></thead><tbody>{"".join(trs)}</tbody></table></div>'
 
 ARTICLES = []
+
+ARTICLES.append({
+ "slug": "cambios-2027-salario-minimo-uvt-reforma",
+ "fecha": "20 de diciembre de 2026", "iso": "2026-12-20",
+ "title": "Cambios para 2027: salario mínimo, UVT, tasas y la reforma en trámite",
+ "desc": "Salario mínimo de $1.927.746 y auxilio de transporte de $294.254 para 2027, UVT propuesta de $55.673, tasas de diciembre de 2026 y en qué va la Ley de Rescate Económico.",
+ "tag": "Novedades 2027", "min": 5,
+ "body": f"""
+<p>A 20 de diciembre de 2026 ya hay cifras nuevas para 2027, pero no todas son definitivas. Aquí separamos lo que ya se acordó, lo que está propuesto y lo que sigue en trámite.</p>
+
+<h2>Salario mínimo y auxilio de transporte 2027</h2>
+<p>El 15 de diciembre, el Gobierno, los gremios y las centrales obreras llegaron a un acuerdo en la Comisión de Concertación: el salario mínimo sube 10,1 % y el auxilio de transporte 18,13 %. Los nuevos valores rigen desde el 1 de enero de 2027. Al cierre de este artículo aún no se habían publicado los decretos que los formalizan.</p>
+{table(["Concepto", "2026", "2027"], [
+  ["Salario mínimo mensual", "$1.750.905", "$1.927.746"],
+  ["Auxilio de transporte", "$249.095", "$294.254"],
+  ["Salario mínimo más auxilio", "$2.000.000", "$2.222.000"],
+  ["Tope para recibir auxilio (2 salarios mínimos)", "$3.501.810", "$3.855.492"],
+  ["Salario integral mínimo (13 salarios mínimos)", "$22.761.765", "$25.060.698"],
+], num_cols=(1, 2))}
+<p>El auxilio de transporte se suma a la base de las cesantías y la prima, pero no a la de las vacaciones ni a la de los aportes a seguridad social.</p>
+
+<h2>UVT 2027: $55.673, todavía como propuesta</h2>
+<p>La DIAN publicó el 25 de noviembre el proyecto de resolución que fija la UVT de 2027 en <b class="num">$55.673</b>, un 6,30 % más que la de 2026. Al 20 de diciembre la resolución definitiva no había salido; la de 2026 se expidió el 15 de diciembre de 2025.</p>
+{table(["Concepto", "UVT", "2026", "2027 (propuesta)"], [
+  ["Sanción mínima (art. 639 ET)", "10", "$524.000", "$557.000"],
+  ["Base laboral mensual con tarifa 0 % de retención (art. 383 ET)", "95", "$4.975.530", "$5.288.935"],
+  ["Retiros mensuales exentos del 4 x 1.000 (art. 879 ET)", "350", "$18.330.900", "$19.485.550"],
+], num_cols=(1, 2, 3))}
+<div class="box">La declaración de renta que se presenta en 2027 corresponde al año gravable 2026 y usa la UVT de 2026. Los topes para declarar no cambian con la UVT de 2027: <a href="quien-debe-declarar-renta-2027.html">consulta aquí quién debe declarar</a>.</div>
+
+<h2>Tasas de diciembre de 2026</h2>
+<p>Con la Resolución 1908 de 2026, la Superfinanciera certificó para diciembre un interés bancario corriente de 19,51 % y una tasa de usura de 29,27 % efectiva anual para el crédito de consumo y ordinario. El interés moratorio de las deudas con la DIAN, que es la tasa de usura menos 2 puntos, queda en <b class="num">27,27 %</b>. <a href="../index.html#mo" data-tab="mo">Calcula tus intereses de mora</a>.</p>
+
+<h2>Reforma tributaria: Ley de Rescate Económico</h2>
+<p>Las plenarias del Senado y de la Cámara aprobaron el proyecto con textos distintos, por lo que pasó a conciliación. La votación del texto conciliado está prevista para el lunes 21 de diciembre; después falta la sanción presidencial. Mientras no sea ley, ninguno de sus cambios está vigente.</p>
+<p>Para los empleados, uno de los cambios más importantes es la retención en la fuente sobre salarios: según el texto aprobado, se empezaría a retener desde una base mensual de 65 UVT y no de 95, con una tarifa de 9 % entre 65 y 95 UVT. Nuestras calculadoras y formatos siguen con las normas vigentes; si la reforma se sanciona, los actualizaremos.</p>
+
+<h2>Qué hacer antes de enero</h2>
+<ul>
+<li>Actualiza en la nómina el salario mínimo y el auxilio de transporte desde el 1 de enero de 2027.</li>
+<li>Revisa a quienes ganan entre $3.501.810 y $3.855.492: si su salario no supera los 2 salarios mínimos de 2027, empiezan a tener derecho al auxilio de transporte.</li>
+<li>Si usas el procedimiento 2 de retención, calcula en diciembre el porcentaje fijo que aplicarás de enero a junio de 2027 (art. 386 ET).</li>
+<li>Cuando salga la resolución de la UVT, revisa tus topes de retención y sanciones.</li>
+</ul>
+<p>En las calculadoras de <a href="../index.html#rt" data-tab="rt">retención por salarios</a> y de <a href="../index.html#pr" data-tab="pr">prestaciones sociales</a> ya puedes elegir el año 2027 y ajustar los valores si cambian.</p>
+<p class="sources">Fuentes: <a href="https://www.dian.gov.co/Prensa/Paginas/NN-Proyecto-de-Resolucion-25-11-2026.aspx" target="_blank" rel="noopener">proyecto de resolución de la UVT 2027, DIAN</a> · <a href="https://www.superfinanciera.gov.co/publicaciones/10116342/" target="_blank" rel="noopener">certificación del interés bancario corriente de diciembre de 2026, Superfinanciera</a> · <a href="https://www.eltiempo.com/economia/por-consenso-salario-minimo-2027-queda-en-1927746-y-auxilio-de-transporte-en-294254-asi-quedan-las-cuentas-con-el-incremento-de-10-1-por-ciento-3609537" target="_blank" rel="noopener">acuerdo del salario mínimo 2027, El Tiempo</a> · <a href="https://www.elespectador.com/economia/macroeconomia/la-reforma-tributaria-entra-en-su-recta-final-en-la-camara-de-representantes/" target="_blank" rel="noopener">reforma tributaria en la Cámara, El Espectador</a> · <a href="https://www.vanguardia.com/economia/2026/12/19/ley-de-rescate-economico-esta-es-la-fecha-en-que-se-definira-su-aprobacion-final/" target="_blank" rel="noopener">conciliación de la Ley de Rescate Económico, Vanguardia</a>.</p>
+"""})
 
 ARTICLES.append({
  "slug": "decreto-1419-2026-alivios-dian",
@@ -342,7 +400,7 @@ def article_body(a, prefix, logo_src):
   <a class="back" href="{prefix}index.html#articulos">← Todos los recursos</a>
   <span class="eyebrow" style="margin-top:18px">{a["tag"]}</span>
   <h1>{a["title"]}</h1>
-  <p class="meta">Por Solución Contable y Fiscal · 23 de octubre de 2026 · {a["min"]} min de lectura</p>
+  <p class="meta">Por Solución Contable y Fiscal · {a.get("fecha", "23 de octubre de 2026")} · {a["min"]} min de lectura</p>
   {a["body"]}
   <div class="box"><b>¿Necesitas ayuda con esto?</b> Escríbenos por <a href="{WA}" target="_blank" rel="noopener">WhatsApp al 300 507 4934</a> o <a href="{AGENDA}" target="_blank" rel="noopener">agenda una cita de 30 minutos</a>.</div>
 </div></main>''' + cta_footer(prefix)
@@ -358,8 +416,7 @@ def policy_body(prefix, logo_src):
 </div></main>''' + cta_footer(prefix)
 
 TODAY_JS = '''(function(){var d=new Date(),s=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-document.querySelectorAll("input[data-today]").forEach(function(e){e.value=s;});
-var m=document.getElementById("mo-mes");if(m){var k=s.slice(0,7);var ok=[].some.call(m.options,function(o){return o.value===k;});if(ok)m.value=k;}})();'''
+document.querySelectorAll("input[data-today]").forEach(function(e){e.value=s;});})();'''
 
 def full_doc(title, desc, canonical, body, css_href, scripts, ld=None, og_type="website"):
     ldtag = f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>' if ld else ""
@@ -389,7 +446,7 @@ def build_site():
     (SITE / "assets").mkdir(parents=True)
     (SITE / "articulos").mkdir()
     for f in ["logo-32.png", "logo-96.png", "logo-192.png", "logo-512.png"]:
-        shutil.copy(ROOT / "assets" / f, SITE / "assets" / f)
+        shutil.copy(ASSETS / f, SITE / "assets" / f)
     (SITE / "assets/site.css").write_text(CSS)
     (SITE / "assets/data.js").write_text(DATA_JS)
     (SITE / "assets/calc.js").write_text(CALC_JS)
@@ -401,7 +458,7 @@ def build_site():
     (SITE / "index.html").write_text(idx)
     for a in ARTICLES:
         ld = {"@context": "https://schema.org", "@type": "Article", "headline": a["title"], "description": a["desc"],
-              "datePublished": "2026-10-23", "inLanguage": "es-CO",
+              "datePublished": a.get("iso", "2026-10-23"), "inLanguage": "es-CO",
               "author": {"@type": "Organization", "name": "Solución Contable y Fiscal", "url": MAIN},
               "publisher": {"@type": "Organization", "name": "Solución Contable y Fiscal", "logo": {"@type": "ImageObject", "url": DOMAIN + "/assets/logo-512.png"}},
               "mainEntityOfPage": f"{DOMAIN}/articulos/{a['slug']}.html"}
@@ -413,7 +470,7 @@ def build_site():
     (SITE / f"{politica.SLUG}.html").write_text(pdoc)
     urls = [DOMAIN + "/"] + [f"{DOMAIN}/articulos/{a['slug']}.html" for a in ARTICLES] + [f"{DOMAIN}/{politica.SLUG}.html"]
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + \
-         "".join(f"  <url><loc>{u}</loc><lastmod>2026-10-23</lastmod></url>\n" for u in urls) + "</urlset>\n"
+         "".join(f"  <url><loc>{u}</loc><lastmod>{m}</lastmod></url>\n" for u, m in zip(urls, ["2026-12-20"] + [a.get("iso", "2026-10-23") for a in ARTICLES] + ["2026-10-23"])) + "</urlset>\n"
     (SITE / "sitemap.xml").write_text(sm)
     (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {DOMAIN}/sitemap.xml\n")
     (SITE / "CNAME").write_text("recursos.solucioncontableyfiscal.com\n")
