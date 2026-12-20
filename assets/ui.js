@@ -18,7 +18,7 @@
   function esDig(c) { return c >= "0" && c <= "9"; }
   function digitosAntes(str, i) { return str.slice(0, i).replace(/\D/g, "").length; }
   function formatear(el, digCursor) {
-    var n = num(el), txt = n ? nf.format(n) : "";
+    var n = num(el), txt = n ? nf.format(n) : (/\d/.test(el.value) ? "0" : "");
     el.value = txt; el._prev = txt;
     if (digCursor == null || document.activeElement !== el) return;
     var pos = 0, vistos = 0;
@@ -30,7 +30,7 @@
     try { el.setSelectionRange(pos, pos); } catch (e) { /* algunos navegadores no lo permiten */ }
   }
   function setMoney(el, n) { if (!el) return; el.value = n ? nf.format(Math.round(n)) : ""; el._prev = el.value; }
-  $$("input[data-money]").forEach(function (el) {
+  function attachMoney(el) {
     el._prev = el.value;
     // Borrar o suprimir sobre un punto: se elimina el dígito vecino en lugar del punto
     el.addEventListener("beforeinput", function (e) {
@@ -58,7 +58,54 @@
       var todos = raw.replace(/\D/g, ""), ceros = todos.match(/^0*/)[0].length;
       formatear(el, Math.max(digitosAntes(raw, p) - ceros, 0));
     });
-  });
+  }
+  $$("input[data-money]").forEach(attachMoney);
+
+  // ---------- Resultados con valores que se pueden escribir encima ----------
+  // spec: [{ k, label, cls, edit: true }]; las filas sin edit muestran texto.
+  // Lo escrito a mano queda en ov y reemplaza el cálculo hasta que se pulse ↺.
+  function Ledger(box, spec, onChange, ejemplo) {
+    var ov = {}, built = false;
+    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
+    function build() {
+      box.innerHTML = '<dl class="ledger">' + spec.map(function (r) {
+        var dd = r.edit
+          ? '<span class="ov-wrap">' + (r.dias ? "" : "$") +
+            '<input type="text" inputmode="numeric" autocomplete="off" class="ov-in" data-k="' + r.k + '" aria-label="' + esc(r.label) + ' (puedes cambiarlo)">' +
+            '<button type="button" class="ov-reset" data-k="' + r.k + '" hidden aria-label="Volver al valor calculado" title="Volver al valor calculado">↺</button></span>'
+          : '<span data-v="' + r.k + '"></span>';
+        return '<div class="' + (r.cls || "") + '" data-row="' + r.k + '"><dt>' + r.label + (r.edit ? '<em class="ov-tag" hidden> · editado</em>' : "") + '</dt><dd>' + dd + "</dd></div>";
+      }).join("") + '</dl><p class="hint ov-help">Los valores con borde punteado se calculan solos, pero puedes escribir encima' + (ejemplo ? " (" + ejemplo + ")" : "") + '. ↺ vuelve al cálculo.</p>';
+      $$("input.ov-in", box).forEach(function (el) {
+        attachMoney(el);
+        el.addEventListener("input", function () {
+          var k = el.getAttribute("data-k");
+          if (String(el.value).replace(/\D/g, "") === "") delete ov[k]; else ov[k] = num(el);
+          onChange();
+        });
+        el.addEventListener("blur", function () { setTimeout(onChange, 0); });
+      });
+      $$("button.ov-reset", box).forEach(function (b) {
+        b.addEventListener("click", function () { delete ov[b.getAttribute("data-k")]; onChange(); });
+      });
+      built = true;
+    }
+    return {
+      ov: ov,
+      hint: function (html) { box.innerHTML = html; built = false; },
+      show: function (vals) {
+        if (!built) build();
+        spec.forEach(function (r) {
+          var row = $('[data-row="' + r.k + '"]', box), v = vals[r.k];
+          if (!r.edit) { $('[data-v="' + r.k + '"]', row).innerHTML = v; return; }
+          var el = $("input", row), man = ov[r.k] != null;
+          if (document.activeElement !== el) { el.value = nf.format(Math.round(v || 0)); el._prev = el.value; }
+          $(".ov-reset", row).hidden = !man; $(".ov-tag", row).hidden = !man;
+          row.classList.toggle("is-ov", man);
+        });
+      }
+    };
+  }
 
   // ---------- Calendario ----------
   var calForm = $("#cal-form");
@@ -201,31 +248,38 @@
   }
 
   // Retención
+  var ledRet = Ledger($("#rt-res"), [
+    { k: "par", label: "UVT usada · salario mínimo" },
+    { k: "ing", label: "Ingresos laborales del mes" },
+    { k: "salud", label: "(−) Aporte obligatorio a salud 4 %", edit: true },
+    { k: "pension", label: "(−) Aporte obligatorio a pensión 4 %", edit: true },
+    { k: "solidaridad", label: "(−) Fondo de solidaridad pensional", edit: true },
+    { k: "neto", label: "Ingreso neto", cls: "sub" },
+    { k: "dDep", label: "(−) Dependientes (10 %, máx. 32 UVT)", edit: true },
+    { k: "dViv", label: "(−) Intereses de vivienda (máx. 100 UVT)", edit: true },
+    { k: "dPre", label: "(−) Medicina prepagada (máx. 16 UVT)", edit: true },
+    { k: "vol", label: "(−) Aportes voluntarios / AFC", edit: true },
+    { k: "exenta25", label: "(−) Renta exenta 25 % (máx. 790 UVT al año)", edit: true },
+    { k: "lim", label: "Límite 40 % y 1.340 UVT al año" },
+    { k: "base", label: "Base gravable", cls: "sub" },
+    { k: "tabla", label: "Tabla del art. 383 ET" },
+    { k: "ret", label: "Retención del mes", cls: "total" }
+  ], function () { calcRet(); }, "por ejemplo, el aporte real de la planilla");
   function calcRet() {
     var U = num($("#rt-uvt")), SM = num($("#rt-smm"));
-    if (!U || !SM) { $("#rt-res").innerHTML = '<p class="hint">Escribe el valor de la UVT y del salario mínimo del año.</p>'; return; }
+    if (!U || !SM) { ledRet.hint('<p class="hint">Escribe el valor de la UVT y del salario mínimo del año.</p>'); return; }
     var r = S.retencionSalarios({
       salario: num($("#rt-sal")), otros: num($("#rt-otros")), depend: $("#rt-dep").checked,
       vivienda: num($("#rt-viv")), prepagada: num($("#rt-pre")), voluntarios: num($("#rt-vol"))
-    }, { uvt: U, smmlv: SM });
+    }, { uvt: U, smmlv: SM }, ledRet.ov);
     var tr = r.rango.tarifa ? "(" + nf2.format(r.baseUVT) + " − " + r.rango.base + ") × " + Math.round(r.rango.tarifa * 100) + " %" + (r.rango.mas ? " + " + r.rango.mas + " UVT" : "") : "0 %";
-    $("#rt-res").innerHTML = rows([
-      ["UVT usada · salario mínimo", pesos(r.uvt) + " · " + pesos(r.smmlv)],
-      ["Ingresos laborales del mes", pesos(r.ingresos)],
-      ["(−) Aporte obligatorio a salud 4 %", pesos(r.salud)],
-      ["(−) Aporte obligatorio a pensión 4 %", pesos(r.pension)],
-      ["(−) Fondo de solidaridad pensional", pesos(r.solidaridad)],
-      ["Ingreso neto", pesos(r.neto), "sub"],
-      ["(−) Dependientes (10 %, máx. 32 UVT)", pesos(r.dDep)],
-      ["(−) Intereses de vivienda (máx. 100 UVT)", pesos(r.dViv)],
-      ["(−) Medicina prepagada (máx. 16 UVT)", pesos(r.dPre)],
-      ["(−) Aportes voluntarios / AFC", pesos(r.vol)],
-      ["(−) Renta exenta 25 % (máx. 790 UVT al año)", pesos(r.exenta25)],
-      ["Límite 40 % y 1.340 UVT al año", "se aplican " + pesos(r.aplicados) + " de " + pesos(r.totalBeneficios)],
-      ["Base gravable", pesos(r.base) + " · " + nf2.format(r.baseUVT) + " UVT", "sub"],
-      ["Tabla del art. 383 ET", tr],
-      ["Retención del mes", pesos(r.retencion), "total"]
-    ]);
+    ledRet.show({
+      par: pesos(r.uvt) + " · " + pesos(r.smmlv), ing: pesos(r.ingresos),
+      salud: r.salud, pension: r.pension, solidaridad: r.solidaridad, neto: pesos(r.neto),
+      dDep: r.dDep, dViv: r.dViv, dPre: r.dPre, vol: r.vol, exenta25: r.exenta25,
+      lim: "se aplican " + pesos(r.aplicados) + " de " + pesos(r.totalBeneficios),
+      base: pesos(r.base) + " · " + nf2.format(r.baseUVT) + " UVT", tabla: tr, ret: pesos(r.retencion)
+    });
   }
   // Intereses de mora: meses con tasa publicada, tomados de los datos
   var moMes = $("#mo-mes");
@@ -269,21 +323,27 @@
     ]);
   }
   // Prestaciones
+  var ledPre = Ledger($("#pr-res"), [
+    { k: "dias", label: "Días trabajados (año de 360 días)", edit: true, dias: true },
+    { k: "aux", label: "Auxilio de transporte incluido" },
+    { k: "cesantias", label: "Cesantías", edit: true },
+    { k: "intereses", label: "Intereses sobre cesantías (12 % anual)", edit: true },
+    { k: "diasPrima", label: "Días de prima del semestre", edit: true, dias: true },
+    { k: "prima", label: "Prima de servicios del semestre", edit: true },
+    { k: "vacaciones", label: "Vacaciones (15 días hábiles por año)", edit: true },
+    { k: "total", label: "Total estimado", cls: "total" }
+  ], function () { calcPre(); }, "por ejemplo, si hubo días de licencia no remunerada");
   function calcPre() {
     var SM = num($("#pr-smm"));
-    if (!SM) { $("#pr-res").innerHTML = '<p class="hint">Escribe el salario mínimo del año.</p>'; return; }
+    if (!SM) { ledPre.hint('<p class="hint">Escribe el salario mínimo del año.</p>'); return; }
     var conAux = $("#pr-aux").checked;
-    var r = S.prestaciones(num($("#pr-sal")), $("#pr-ini").value, $("#pr-fin").value, conAux, { smmlv: SM, aux: num($("#pr-auxv")) });
-    if (!r) { $("#pr-res").innerHTML = '<p class="hint">Elige las fechas: «Hasta» debe ser igual o posterior a «Desde».</p>'; return; }
-    $("#pr-res").innerHTML = rows([
-      ["Días trabajados (año de 360 días)", nf.format(r.dias)],
-      ["Auxilio de transporte incluido", r.aux ? pesos(r.aux) : (conAux ? "No aplica (salario > 2 SMMLV)" : "No incluido")],
-      ["Cesantías", pesos(r.cesantias)],
-      ["Intereses sobre cesantías (12 % anual)", pesos(r.intereses)],
-      ["Prima de servicios del semestre (" + r.diasPrima + " días)", pesos(r.prima)],
-      ["Vacaciones (15 días hábiles por año)", pesos(r.vacaciones)],
-      ["Total estimado", pesos(r.total), "total"]
-    ]);
+    var r = S.prestaciones(num($("#pr-sal")), $("#pr-ini").value, $("#pr-fin").value, conAux, { smmlv: SM, aux: num($("#pr-auxv")) }, ledPre.ov);
+    if (!r) { ledPre.hint('<p class="hint">Elige las fechas: «Hasta» debe ser igual o posterior a «Desde».</p>'); return; }
+    ledPre.show({
+      dias: r.dias, aux: r.aux ? pesos(r.aux) : (conAux ? "No aplica (salario > 2 SMMLV)" : "No incluido"),
+      cesantias: r.cesantias, intereses: r.intereses, diasPrima: r.diasPrima, prima: r.prima, vacaciones: r.vacaciones,
+      total: pesos(r.total)
+    });
   }
   var calcs = { "f-uvt": calcUVT, "f-dd": calcDeclarar, "f-rt": calcRet, "f-mo": calcMora, "f-sa": calcSan, "f-pr": calcPre };
   Object.keys(calcs).forEach(function (id) {

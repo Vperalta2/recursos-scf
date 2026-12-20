@@ -121,21 +121,24 @@ var SCF = (function (D) {
   }
   // v: { salario, otros, depend, vivienda, prepagada, voluntarios }
   // p: { uvt, smmlv } del año del pago (por defecto, los del año vigente)
-  function retencionSalarios(v, p) {
+  // ov: valores escritos a mano que reemplazan el cálculo
+  //     { salud, pension, solidaridad, dDep, dViv, dPre, vol, exenta25 }
+  function usa(ov, k, calc) { return ov && ov[k] != null && ov[k] !== "" && !isNaN(+ov[k]) ? +ov[k] : calc; }
+  function retencionSalarios(v, p, ov) {
     var P = params(D.anioVigente || 2026);
     var U = (p && +p.uvt) || P.uvt, SM = (p && +p.smmlv) || P.smmlv;
     var ingresos = (+v.salario || 0) + (+v.otros || 0);
     var ibc = Math.min(ingresos, 25 * SM);
-    var salud = ibc * 0.04, pension = ibc * 0.04, solidaridad = ibc * fsp(ibc, SM);
+    var salud = usa(ov, "salud", ibc * 0.04), pension = usa(ov, "pension", ibc * 0.04), solidaridad = usa(ov, "solidaridad", ibc * fsp(ibc, SM));
     var incr = salud + pension + solidaridad;
     var neto = ingresos - incr;
-    var dDep = v.depend ? Math.min(ingresos * 0.10, 32 * U) : 0;
-    var dViv = Math.min(+v.vivienda || 0, 100 * U);
-    var dPre = Math.min(+v.prepagada || 0, 16 * U);
+    var dDep = usa(ov, "dDep", v.depend ? Math.min(ingresos * 0.10, 32 * U) : 0);
+    var dViv = usa(ov, "dViv", Math.min(+v.vivienda || 0, 100 * U));
+    var dPre = usa(ov, "dPre", Math.min(+v.prepagada || 0, 16 * U));
     var deducciones = dDep + dViv + dPre;
-    var vol = Math.min(+v.voluntarios || 0, ingresos * 0.30, 3800 * U / 12);
+    var vol = usa(ov, "vol", Math.min(+v.voluntarios || 0, ingresos * 0.30, 3800 * U / 12));
     var sub = Math.max(neto - deducciones - vol, 0);
-    var exenta25 = Math.min(sub * 0.25, 790 * U / 12);
+    var exenta25 = usa(ov, "exenta25", Math.min(sub * 0.25, 790 * U / 12));
     var totalBeneficios = deducciones + vol + exenta25;
     var limite = Math.min(neto * 0.40, 1340 * U / 12);
     var aplicados = Math.min(totalBeneficios, limite);
@@ -177,22 +180,23 @@ var SCF = (function (D) {
 
   // ---------- Prestaciones sociales (CST arts. 249, 306, 186; Ley 52 de 1975) ----------
   // p: { smmlv, aux } del año de la fecha de corte (por defecto, los del año vigente)
-  function prestaciones(salario, desde, hasta, conAux, p) {
+  // ov: valores escritos a mano { dias, diasPrima, cesantias, intereses, prima, vacaciones }
+  function prestaciones(salario, desde, hasta, conAux, p, ov) {
     if (!fechaValida(desde) || !fechaValida(hasta) || hasta < desde) return null;
     var P = params(D.anioVigente || 2026);
     var SM = (p && +p.smmlv) || P.smmlv, AUX = (p && p.aux != null && p.aux !== "") ? +p.aux : P.aux;
     var sal = +salario || 0;
     var aux = conAux && sal <= 2 * SM ? AUX : 0;
     var base = sal + aux;
-    var dias = dias360(desde, hasta);
+    var dias = usa(ov, "dias", dias360(desde, hasta));
     var H = parseISO(hasta);
     var semIni = H.getMonth() < 6 ? iso(H.getFullYear(), 1, 1) : iso(H.getFullYear(), 7, 1);
     var desdePrima = desde > semIni ? desde : semIni;
-    var diasPrima = dias360(desdePrima, hasta);
-    var cesantias = base * dias / 360;
-    var intereses = cesantias * dias * 0.12 / 360;
-    var prima = base * diasPrima / 360;
-    var vacaciones = sal * dias / 720;
+    var diasPrima = usa(ov, "diasPrima", dias360(desdePrima, hasta));
+    var cesantias = usa(ov, "cesantias", base * dias / 360);
+    var intereses = usa(ov, "intereses", cesantias * dias * 0.12 / 360);
+    var prima = usa(ov, "prima", base * diasPrima / 360);
+    var vacaciones = usa(ov, "vacaciones", sal * dias / 720);
     return { aux: aux, base: base, dias: dias, diasPrima: diasPrima, cesantias: cesantias, intereses: intereses, prima: prima, vacaciones: vacaciones, total: cesantias + intereses + prima + vacaciones };
   }
 

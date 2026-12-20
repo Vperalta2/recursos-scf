@@ -95,11 +95,18 @@ def section(ws, row, last, text, n=None):
     for col in range(2, last + 1): ws.cell(row=row, column=col).border = Border(bottom=gold_s)
     ws.row_dimensions[row].height = 24
 
-def legend(ws, row, last):
+LEYENDA_EDIT = "Escribe en las celdas amarillas. Las de borde punteado se calculan solas, pero puedes escribir encima."
+DOT = Side(style="dotted", color=GOLD_INK)
+EDIT_BOX = Border(top=DOT, bottom=DOT, left=DOT, right=DOT)
+def editable(c):
+    """Celda calculada que el usuario puede sobrescribir (borde punteado, desbloqueada)."""
+    c.protection = UNLOCK; c.border = EDIT_BOX
+
+def legend(ws, row, last, text="Escribe solo en las celdas amarillas; el resto se calcula solo."):
     ws[f"B{row}"] = "  Tus datos  "; ws[f"B{row}"].fill = fill(INPUT); ws[f"B{row}"].border = IN_BOX
     ws[f"B{row}"].font = F(9.5, True, NAVY)
     ws[f"B{row}"].alignment = Alignment(horizontal="left")
-    ws[f"C{row}"] = "Escribe solo en las celdas amarillas; el resto se calcula solo."
+    ws[f"C{row}"] = text
     ws[f"C{row}"].font = F(9.5, False, MUTED, italic=True)
 
 def label(ws, ref, text, bold=False, note=None, note_ref=None):
@@ -317,7 +324,7 @@ def retencion():
     last = 4
     setup(ws, {"B": 58, "C": 20, "D": 30}, one_page=True)
     header(ws, last, "Retención en la fuente por salarios 2026 y 2027", "Procedimiento 1 · Arts. 383, 387 y 388 del Estatuto Tributario")
-    legend(ws, 8, last)
+    legend(ws, 8, last, LEYENDA_EDIT)
     section(ws, 10, last, "Datos del empleado", 1)
     inputs = [("anio", "Año del pago", D["anioVigente"], "0", "Carga la UVT y el salario mínimo de ese año"),
               ("salario", "Salario del mes", 15000000, PESOS, ""), ("otros", "Otros pagos laborales del mes", 0, PESOS, "Horas extra, comisiones, bonificaciones"),
@@ -367,6 +374,7 @@ def retencion():
         for col in "BCD":
             ws[f"{col}{r}"].border = ROW_LINE
             if strong: ws[f"{col}{r}"].fill = fill(TINT)
+        if key in ("salud", "pens", "fsp", "ddep", "dviv", "dprep", "dafc", "ex"): editable(ws[f"C{r}"])
     assert R["uvt"] == "C20" and R["smm"] == "C21"
     r = 20 + len(calc) + 1
     result(ws, r, 2, 3, "Retención del mes", f"={R['ruvt']}*{U}", PESOS)
@@ -381,7 +389,7 @@ def retencion():
     last = 1 + len(cols)
     setup(nom, {get_column_letter(2 + i): (26 if i == 0 else 15) for i in range(len(cols))}, landscape=True)
     header(nom, last, "Retención por salarios 2026 y 2027 · varios empleados", "Un empleado por fila: llena las columnas amarillas (B a H)")
-    legend(nom, 8, last)
+    legend(nom, 8, last, LEYENDA_EDIT)
     nom["B9"] = "Año del pago (para todos)"; nom["B9"].font = F(11, True, NAVY)
     inp(nom["C9"], D["anioVigente"], "0"); dva2 = dv_anio(); nom.add_data_validation(dva2); dva2.add("C9")
     nom["D9"] = "UVT"; nom["D9"].font = F(10, True, MUTED); nom["D9"].alignment = Alignment(horizontal="right")
@@ -421,6 +429,7 @@ def retencion():
             elif k % 2: c.fill = fill(PAPER)
             c.number_format = "#,##0.00" if i == 16 else (PESOS if i not in (0, 3) else "General")
             if i == 3: c.alignment = Alignment(horizontal="center")
+            if i in (9, 10, 12, 13): editable(c)
     dv = DataValidation(type="list", formula1='"Sí,No"', allow_blank=True, showErrorMessage=True, error="Elige Sí o No.")
     nom.add_data_validation(dv); dv.add(f"E{first}:E{lastr}")
     tr = lastr + 1
@@ -447,7 +456,7 @@ def prestaciones():
     last = 4
     setup(ws, {"B": 56, "C": 20, "D": 30}, one_page=True)
     header(ws, last, "Liquidador de prestaciones sociales 2026 y 2027", "Cesantías, intereses, prima de servicios y vacaciones")
-    legend(ws, 8, last)
+    legend(ws, 8, last, LEYENDA_EDIT)
     section(ws, 10, last, "Datos del trabajador", 1)
     R = {}
     ins = [("sal", "Salario mensual", D["smmlv"], PESOS, "Salario básico"), ("ini", "Fecha de inicio", dt.date(2026, 1, 1), "dd/mm/yyyy", "Ingreso o última liquidación"),
@@ -484,6 +493,7 @@ def prestaciones():
         r = 22 + i; R[k] = f"C{r}"
         label(ws, f"B{r}", t, note=note, note_ref=f"D{r}"); out(ws[f"C{r}"], f.format(**R), fmt)
         for col in "BCD": ws[f"{col}{r}"].border = ROW_LINE
+        if k in ("dias", "dsem", "ces", "int", "pri", "vac"): editable(ws[f"C{r}"])
     r = 22 + len(calc) + 1
     result(ws, r, 2, 3, "Total prestaciones", f"={R['ces']}+{R['int']}+{R['pri']}+{R['vac']}", PESOS)
     ws[f"D{r}"].fill = fill(NAVY)
@@ -496,7 +506,7 @@ def prestaciones():
     last = 1 + len(cols)
     setup(nom, {get_column_letter(2 + i): (26 if i == 0 else 14) for i in range(len(cols))}, landscape=True)
     header(nom, last, "Prestaciones sociales 2026 y 2027 · varios trabajadores", "Un trabajador por fila: llena las columnas amarillas (B a E)")
-    legend(nom, 8, last)
+    legend(nom, 8, last, LEYENDA_EDIT)
     hdr = 10
     for i, t in enumerate(cols):
         c = nom.cell(row=hdr, column=2 + i, value=t); c.font = F(10, True, "FFFFFF" if i < 4 else NAVY)
@@ -529,6 +539,7 @@ def prestaciones():
             elif k % 2: c.fill = fill(PAPER)
             c.number_format = "dd/mm/yyyy" if i in (2, 3, 7) else ("0" if i in (6, 8) else (PESOS if i else "General"))
             if i in (2, 3, 6, 7, 8): c.alignment = Alignment(horizontal="center")
+            if i in (6, 8, 9, 10, 11, 12): editable(c)
     dvd = DataValidation(type="date", operator="between", formula1="DATE(2000,1,1)", formula2="DATE(2030,12,31)", allow_blank=True, showErrorMessage=True, error="Escribe una fecha válida (dd/mm/aaaa).")
     nom.add_data_validation(dvd); dvd.add(f"D{first}:E{lastr}")
     tr = lastr + 1
