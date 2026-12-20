@@ -224,3 +224,14 @@ a.card:hover { border-color: var(--gold); }
   .grid3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .grid3 > :first-child { grid-column: 1 / -1; }
 }
+/* Valores del resultado que se pueden escribir encima */
+.ledger > div { align-items: center; }
+.ov-wrap { display: inline-flex; align-items: center; gap: 4px; }
+.ledger dd input.ov-in { width: 9.5em; padding: 4px 8px; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: .95rem; border: 1px dashed var(--gold); border-radius: 6px; background: transparent; color: var(--ink); }
+.ledger dd input.ov-in:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-style: solid; background: var(--surface); }
+.ledger .is-ov input.ov-in { border-style: solid; background: var(--tint); font-weight: 600; }
+.ov-reset { border: 0; background: none; color: var(--gold-ink); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 4px 6px; border-radius: 6px; }
+.ov-reset:hover { background: var(--tint); }
+.ov-tag { font-style: normal; font-size: .82em; color: var(--gold-ink); font-weight: 600; }
+.ov-help { font-size: .82rem; margin: 10px 0 0; }
+@media (max-width: 520px) { .ledger > div { align-items: stretch; } .ledger dd input.ov-in { width: 12em; text-align: left; } }
