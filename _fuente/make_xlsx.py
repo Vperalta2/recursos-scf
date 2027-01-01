@@ -166,9 +166,11 @@ def props(wb, title, subject):
 
 # ---------- 1. Calendario por NIT ----------
 def calendario():
+    A, AG = C["anio"], C["anioGravable"]
+    HOJA = f"Datos DIAN {A}"
     wb = Workbook(); ws = wb.active; ws.title = "Mis fechas"
-    dd = wb.create_sheet("Datos DIAN 2026")
-    props(wb, "Calendario tributario 2026 por NIT", "Fechas DIAN 2026 según los dígitos del NIT")
+    dd = wb.create_sheet(HOJA)
+    props(wb, f"Calendario tributario {A} por NIT", f"Fechas DIAN {A} según los dígitos del NIT")
 
     # Hoja de datos
     dd.sheet_view.showGridLines = False; dd.sheet_properties.tabColor = GOLD
@@ -183,8 +185,8 @@ def calendario():
     for it in C["retencion"]: add("Retención en la fuente", it["periodo"], it["mes"], it["dias"])
     for it in C["rst_anticipo"]: add("Régimen Simple · anticipo", it["periodo"], it["mes"], it["dias"])
     an = C["rst_anual"]["dias"]; iv = C["rst_iva_anual"]["dias"]
-    add("Régimen Simple · declaración anual", "año 2025", C["rst_anual"]["mes"], [an[0], an[0], an[1], an[1], an[2], an[2], an[3], an[3], an[4], an[4]])
-    add("Régimen Simple · IVA anual consolidado", "año 2025", C["rst_iva_anual"]["mes"], [iv[0], iv[0], iv[1], iv[1], iv[2], iv[2], iv[3], iv[3], iv[4], iv[4]])
+    add("Régimen Simple · declaración anual", f"año {AG}", C["rst_anual"]["mes"], [an[0], an[0], an[1], an[1], an[2], an[2], an[3], an[3], an[4], an[4]])
+    add("Régimen Simple · IVA anual consolidado", f"año {AG}", C["rst_iva_anual"]["mes"], [iv[0], iv[0], iv[1], iv[1], iv[2], iv[2], iv[3], iv[3], iv[4], iv[4]])
     n = len(rows)
     for r in dd.iter_rows(min_row=2, min_col=4, max_col=13):
         for c in r: c.number_format = "dd/mm/yyyy"
@@ -207,7 +209,7 @@ def calendario():
     # Hoja principal: columnas B..F
     last = 6
     setup(ws, {"B": 42, "C": 30, "D": 15, "E": 14, "F": 17})
-    header(ws, last, "Calendario tributario 2026 por NIT", "Tus fechas DIAN de renta, IVA, retención y Régimen Simple en un solo lugar")
+    header(ws, last, f"Calendario tributario {A} por NIT", "Tus fechas DIAN de renta, IVA, retención y Régimen Simple en un solo lugar")
     legend(ws, 8, last)
     section(ws, 10, last, "Tu NIT", 1)
     label(ws, "B11", "Dos últimos dígitos del NIT (sin dígito de verificación)", bold=True)
@@ -222,8 +224,8 @@ def calendario():
     first, lastr = 21, 21 + n - 1
     rngD = f"$D${first}:$D${lastr}"
     section(ws, 14, last, "Resumen", 2)
-    label(ws, "B15", "Renta personas naturales (año gravable 2025)", bold=True)
-    out(ws["C15"], "=VLOOKUP(MOD(C11,100),'Datos DIAN 2026'!$P$2:$Q$101,2,FALSE)", "dd/mm/yyyy", strong=True)
+    label(ws, "B15", f"Renta personas naturales (año gravable {AG})", bold=True)
+    out(ws["C15"], f"=VLOOKUP(MOD(C11,100),'{HOJA}'!$P$2:$Q$101,2,FALSE)", "dd/mm/yyyy", strong=True)
     label(ws, "B16", "Hoy"); out(ws["C16"], "=TODAY()", "dd/mm/yyyy")
     result(ws, 17, 2, 3, "Tu próximo vencimiento", f'=IFERROR(1/(1/_xlfn.MINIFS({rngD},{rngD},">="&TODAY())),"Sin pendientes")', "dd/mm/yyyy")
     ws.merge_cells("D17:F17")
@@ -232,7 +234,7 @@ def calendario():
     for col in range(4, last + 1): ws.cell(row=17, column=col).fill = fill(NAVY)
     ws.row_dimensions[17].height = 40
 
-    section(ws, 19, last, "Tus fechas 2026", 3)
+    section(ws, 19, last, f"Tus fechas {A}", 3)
     hdr = 20
     for col, t in zip("BCDEF", ["Obligación", "Período", "Fecha límite", "Días que faltan", "Estado"]):
         c = ws[f"{col}{hdr}"]; c.value = t; c.font = F(10.5, True, "FFFFFF"); c.fill = fill(NAVY)
@@ -240,9 +242,9 @@ def calendario():
     ws.row_dimensions[hdr].height = 22
     for i in range(n):
         r = first + i; src = 2 + i
-        ws[f"B{r}"] = f"='Datos DIAN 2026'!A{src}"
-        ws[f"C{r}"] = f"='Datos DIAN 2026'!B{src}"
-        ws[f"D{r}"] = f"=INDEX('Datos DIAN 2026'!$D${src}:$M${src},MATCH($C$12,'Datos DIAN 2026'!$D$1:$M$1,0))"
+        ws[f"B{r}"] = f"='{HOJA}'!A{src}"
+        ws[f"C{r}"] = f"='{HOJA}'!B{src}"
+        ws[f"D{r}"] = f"=INDEX('{HOJA}'!$D${src}:$M${src},MATCH($C$12,'{HOJA}'!$D$1:$M$1,0))"
         ws[f"E{r}"] = f'=IF(D{r}<TODAY(),"",D{r}-TODAY())'
         ws[f"F{r}"] = f'=IF(D{r}<TODAY(),"Vencido",IF(D{r}-TODAY()<=15,"Vence pronto","Pendiente"))'
         ws[f"D{r}"].number_format = "dd/mm/yyyy"; ws[f"E{r}"].number_format = "0"
@@ -257,25 +259,29 @@ def calendario():
     ws.auto_filter.ref = f"B{hdr}:F{lastr}"
     ws.freeze_panes = f"B{first}"
     footer(ws, lastr + 2, last, "Revisa solo las filas que te aplican; usa los filtros del encabezado para ver una obligación. "
-           "«Vence pronto» = 15 días o menos. Fuente: Calendario Tributario 2026 de la DIAN (versión del 1 de julio de 2026).")
+           f"«Vence pronto» = 15 días o menos. Fuente: Calendario Tributario {A} de la DIAN, que puede ajustarse por la Ley 2646 de 2026.")
     ws.print_title_rows = f"{hdr}:{hdr}"
     protect(ws)
     wb.save(OUT / "calendario-tributario-2026-por-nit.xlsx")
 
 # ---------- 2. Retención por salarios ----------
-TABLA_383 = [(0, 95, 0, 0, 0), (95, 150, .19, 95, 0), (150, 360, .28, 150, 10), (360, 640, .33, 360, 69), (640, 945, .35, 640, 162), (945, 2300, .37, 945, 268), (2300, 999999999, .39, 2300, 770)]
 ANIOS = sorted(int(a) for a in D["anios"])          # [2026, 2027]
 NOTA_2027 = D["anios"]["2027"]["nota"]
+RET = D["retencion"]                                # tabla del art. 383, topes y salud por año
+for _a in ANIOS:
+    D["anios"][str(_a)]["exenta25"] = RET[str(_a)]["exenta25"]; D["anios"][str(_a)]["limite"] = RET[str(_a)]["limite"]
+NOTA_VALORES = "Valores de 2027: UVT de la Resolución DIAN 000045 de 2026 y salario mínimo del Decreto 1985 de 2026; topes de la Ley 2646 de 2026. Si cambian, escríbelos aquí."
 
 def tabla_anios(ws, row, filas, nota):
     """Tabla editable de valores por año: Concepto | 2026 | 2027 (celdas amarillas)."""
     for col, t in zip("BCD", ["Concepto"] + ANIOS):
         c = ws[f"{col}{row}"]; c.value = t; c.font = F(10, True, "FFFFFF"); c.fill = fill(NAVY)
         c.alignment = Alignment(horizontal="left" if col == "B" else "center"); c.number_format = "0"
-    for i, (txt, key) in enumerate(filas):
+    for i, fila in enumerate(filas):
+        txt, key = fila[0], fila[1]; fmt = fila[2] if len(fila) > 2 else PESOS
         r = row + 1 + i; ws.row_dimensions[r].height = 21
         label(ws, f"B{r}", txt, bold=True)
-        for j, a in enumerate(ANIOS): inp(ws.cell(row=r, column=3 + j), D["anios"][str(a)][key], PESOS)
+        for j, a in enumerate(ANIOS): inp(ws.cell(row=r, column=3 + j), D["anios"][str(a)][key], fmt)
     r = row + 1 + len(filas)
     ws.merge_cells(f"B{r}:{get_column_letter(ws.max_column if ws.max_column > 4 else 4)}{r}")
     c = ws[f"B{r}"]; c.value = nota; c.font = F(9, False, MUTED, italic=True); c.alignment = Alignment(wrap_text=True, vertical="top")
@@ -293,28 +299,54 @@ def retencion():
     header(p, 6, "Parámetros 2026 y 2027", "Valores por año y tabla del art. 383 ET · puedes cambiarlos si salen valores nuevos")
     legend(p, 8, 6)
     section(p, 10, 6, "Valores por año")
-    tabla_anios(p, 11, [("UVT", "uvt"), ("Salario mínimo", "smmlv")],
-                NOTA_2027 + " Si la resolución o el decreto traen otro valor, cámbialo aquí.")
-    section(p, 16, 6, "Tabla art. 383 ET")
-    for col, t in zip("BCDEF", ["Desde (UVT)", "Hasta (UVT)", "Tarifa marginal", "Se resta (UVT)", "Se suma (UVT)"]):
-        c = p[f"{col}17"]; c.value = t; c.font = F(10, True, "FFFFFF"); c.fill = fill(NAVY); c.alignment = Alignment(horizontal="center")
-    for i, t in enumerate(TABLA_383):
-        for j, v in enumerate(t):
-            c = p.cell(row=18 + i, column=2 + j); inp(c, v, "0%" if j == 2 else "#,##0")
-            c.font = F(11, False, NAVY); c.alignment = Alignment(horizontal="center")
-    p["C24"].value = "En adelante"
-    p.merge_cells("B25:F25")
-    p["B25"] = "Tabla vigente. Si se sanciona la reforma tributaria en trámite, actualiza los rangos y tarifas (de menor a mayor)."
-    p["B25"].font = F(9, False, MUTED, italic=True); p["B25"].alignment = Alignment(wrap_text=True, vertical="top"); p.row_dimensions[25].height = 30
-    footer(p, 26, 6)
+    tabla_anios(p, 11, [("UVT", "uvt"), ("Salario mínimo", "smmlv"),
+                        ("Tope anual renta exenta 25 % (UVT)", "exenta25", "#,##0"), ("Tope anual del límite 40 % (UVT)", "limite", "#,##0")],
+                NOTA_VALORES)
+    def tabla383(row, anio, titulo):
+        section(p, row, 6, titulo)
+        for col, t in zip("BCDEF", ["Desde (UVT)", "Hasta (UVT)", "Tarifa marginal", "Se resta (UVT)", "Se suma (UVT)"]):
+            c = p[f"{col}{row + 1}"]; c.value = t; c.font = F(10, True, "FFFFFF"); c.fill = fill(NAVY); c.alignment = Alignment(horizontal="center")
+        filas = RET[str(anio)]["tabla"]
+        for i, t in enumerate(filas):
+            for j, v in enumerate(t):
+                c = p.cell(row=row + 2 + i, column=2 + j); inp(c, v, "0%" if j == 2 else "#,##0")
+                c.font = F(11, False, NAVY); c.alignment = Alignment(horizontal="center")
+        p[f"C{row + 1 + len(filas)}"].value = "En adelante"
+        return f"Parámetros!$B${row + 2}:$F${row + 1 + len(filas)}"
+    TBL26 = tabla383(18, 2026, "Tabla art. 383 ET · pagos de 2026")
+    TBL27 = tabla383(28, 2027, "Tabla art. 383 ET · pagos de 2027 (Ley 2646 de 2026)")
+    section(p, 39, 6, "Aporte del trabajador a salud")
+    for col, t in zip("BCD", ["IBC hasta (salarios mínimos)", 2026, 2027]):
+        c = p[f"{col}40"]; c.value = t; c.font = F(10, True, "FFFFFF"); c.fill = fill(NAVY); c.alignment = Alignment(horizontal="center")
+    topes = [3, 4, 10, 20, 25]
+    def tasa_anio(anio, x):
+        for e in RET[str(anio)]["salud"]:
+            if x <= e["hasta"]: return e["tasa"]
+        return RET[str(anio)]["salud"][-1]["tasa"]
+    for i, t in enumerate(topes):
+        r = 41 + i
+        inp(p[f"B{r}"], t, "0"); p[f"B{r}"].alignment = Alignment(horizontal="center")
+        for j, a in enumerate(ANIOS): inp(p.cell(row=r, column=3 + j), tasa_anio(a, t), "0.0%")
+    p.merge_cells("B46:F46")
+    p["B46"] = "Desde 2027 el aporte del trabajador depende del IBC (art. 25 de la Ley 2646 de 2026): 4 % hasta 3 salarios mínimos y hasta 6,5 % entre 20 y 25. El empleador sigue aportando el 8,5 %."
+    p["B46"].font = F(9, False, MUTED, italic=True); p["B46"].alignment = Alignment(wrap_text=True, vertical="top"); p.row_dimensions[46].height = 30
+    footer(p, 47, 6)
     protect(p)
-    TBL = "Parámetros!$B$18:$F$24"
     ANIO_HDR, UVT_ROW, SMM_ROW = "Parámetros!$C$11:$D$11", "Parámetros!$C$12:$D$12", "Parámetros!$C$13:$D$13"
+    EXE_ROW, LIM_ROW = "Parámetros!$C$14:$D$14", "Parámetros!$C$15:$D$15"
     def del_anio(fila, anio):
         return f"INDEX({fila},MATCH({anio},{ANIO_HDR},0))"
-
-    def ret_uvt(x):
-        return f"(({x}-VLOOKUP({x},{TBL},4,TRUE))*VLOOKUP({x},{TBL},3,TRUE)+VLOOKUP({x},{TBL},5,TRUE))"
+    def tbl(anio):
+        return f"IF({anio}>=2027,{TBL27},{TBL26})"
+    def ret_uvt(x, anio):
+        T = tbl(anio)
+        return f"(({x}-VLOOKUP({x},{T},4,TRUE))*VLOOKUP({x},{T},3,TRUE)+VLOOKUP({x},{T},5,TRUE))"
+    def tasa_salud(ratio, anio):
+        m = f"MATCH({anio},{ANIO_HDR},0)"
+        f = f"INDEX(Parámetros!$C$45:$D$45,{m})"
+        for r in (44, 43, 42, 41):
+            f = f"IF({ratio}<=Parámetros!$B${r},INDEX(Parámetros!$C${r}:$D${r},{m}),{f})"
+        return f
     def fsp(x, S):
         return f"{x}*IF({x}<4*{S},0,IF({x}<16*{S},1%,IF({x}<17*{S},1.2%,IF({x}<18*{S},1.4%,IF({x}<19*{S},1.6%,IF({x}<20*{S},1.8%,2%))))))"
     dv_anio = lambda: DataValidation(type="list", formula1='"' + ",".join(str(a) for a in ANIOS) + '"', allow_blank=False,
@@ -350,7 +382,7 @@ def retencion():
         ("smm", "Salario mínimo del año", "=" + del_anio(SMM_ROW, "{anio}"), PESOS, False, "Para el tope de 25 y el fondo de solidaridad"),
         ("ing", "Ingresos laborales", "=N({salario})+N({otros})", PESOS, False, ""),
         ("ibc", "Ingreso base de cotización (tope 25 SMMLV)", "=MIN({ing},25*" + S + ")", PESOS, False, ""),
-        ("salud", "(−) Salud 4 %", "={ibc}*4%", PESOS, False, "Ingreso no constitutivo · art. 56 ET"),
+        ("salud", "(−) Salud (según el año y el IBC)", "={ibc}*" + tasa_salud("{ibc}/{smm}", "{anio}"), PESOS, False, "Art. 56 ET · 4 % en 2026; en 2027 de 4 % a 6,5 %"),
         ("pens", "(−) Pensión 4 %", "={ibc}*4%", PESOS, False, "Art. 55 ET"),
         ("fsp", "(−) Fondo de solidaridad pensional", "=" + fsp("{ibc}", S), PESOS, False, "Desde 4 SMMLV"),
         ("neto", "Ingreso neto", "={ing}-{salud}-{pens}-{fsp}", PESOS, True, ""),
@@ -359,13 +391,13 @@ def retencion():
         ("dprep", "(−) Medicina prepagada (máx. 16 UVT)", "=MIN(N({prep}),16*" + U + ")", PESOS, False, ""),
         ("dafc", "(−) Aportes voluntarios / AFC (máx. 30 % y 3.800 UVT al año)", "=MIN(N({afc}),{ing}*30%,3800*" + U + "/12)", PESOS, False, ""),
         ("sub", "Subtotal", "=MAX({neto}-{ddep}-{dviv}-{dprep}-{dafc},0)", PESOS, False, ""),
-        ("ex", "(−) Renta exenta 25 % (máx. 790 UVT al año)", "=MIN({sub}*25%,790*" + U + "/12)", PESOS, False, "Art. 206 num. 10 ET"),
+        ("ex", "(−) Renta exenta 25 % (tope anual del año)", "=MIN({sub}*25%," + del_anio(EXE_ROW, "{anio}") + "*" + U + "/12)", PESOS, False, "Art. 206 num. 10 ET · 790 UVT en 2026; 630 en 2027"),
         ("tot", "Total deducciones y rentas exentas", "={ddep}+{dviv}+{dprep}+{dafc}+{ex}", PESOS, False, ""),
-        ("lim", "Límite 40 % y 1.340 UVT al año", "=MIN({neto}*40%,1340*" + U + "/12)", PESOS, False, "Art. 336 ET"),
+        ("lim", "Límite 40 % y tope anual del año", "=MIN({neto}*40%," + del_anio(LIM_ROW, "{anio}") + "*" + U + "/12)", PESOS, False, "Art. 336 ET · 1.340 UVT en 2026; 1.180 en 2027"),
         ("base", "Base gravable", "=MAX({neto}-MIN({tot},{lim}),0)", PESOS, True, ""),
         ("buvt", "Base gravable en UVT", "={base}/" + U, "#,##0.00", False, ""),
-        ("tar", "Tarifa marginal", "=VLOOKUP({buvt}," + TBL + ",3,TRUE)", "0%", False, "Tabla art. 383 ET"),
-        ("ruvt", "Retención en UVT", "=" + ret_uvt("{buvt}"), "#,##0.00", False, ""),
+        ("tar", "Tarifa marginal", "=VLOOKUP({buvt}," + tbl("{anio}") + ",3,TRUE)", "0%", False, "Tabla art. 383 ET del año del pago"),
+        ("ruvt", "Retención en UVT", "=" + ret_uvt("{buvt}", "{anio}"), "#,##0.00", False, ""),
     ]
     for i, (key, text, f, fmt, strong, note) in enumerate(calc):
         r = 20 + i; R[key] = f"C{r}"
@@ -384,7 +416,7 @@ def retencion():
 
     # Varios empleados
     cols = ["Empleado", "Salario del mes", "Otros pagos", "Dependientes", "Intereses vivienda", "Medicina prepagada", "AFC / pensión vol.",
-            "Ingresos laborales", "IBC", "Salud y pensión (8 %)", "Solidaridad pensional", "Ingreso neto", "Deducciones",
+            "Ingresos laborales", "IBC", "Salud y pensión", "Solidaridad pensional", "Ingreso neto", "Deducciones",
             "Renta exenta 25 %", "Límite 40 %", "Base gravable", "Base en UVT", "Retención del mes"]
     last = 1 + len(cols)
     setup(nom, {get_column_letter(2 + i): (26 if i == 0 else 15) for i in range(len(cols))}, landscape=True)
@@ -414,15 +446,15 @@ def retencion():
         g = lambda f: f'=IF(N({Cc})=0,"",{f})'
         nom[I] = g(f"N({Cc})+N({Dd})")
         nom[J] = g(f"MIN({I},25*{S})")
-        nom[K] = g(f"{J}*8%")
+        nom[K] = g(f"{J}*({tasa_salud(J + '/' + S, '$C$9')}+4%)")
         nom[L] = g(fsp(J, S))
         nom[M] = g(f"{I}-{K}-{L}")
         nom[N] = g(f'IF({E}="Sí",MIN({I}*10%,32*{U}),0)+MIN(N({Fc}),100*{U})+MIN(N({G}),16*{U})+MIN(N({H}),{I}*30%,3800*{U}/12)')
-        nom[O] = g(f"MIN(MAX({M}-{N},0)*25%,790*{U}/12)")
-        nom[P] = g(f"MIN({M}*40%,1340*{U}/12)")
+        nom[O] = g(f"MIN(MAX({M}-{N},0)*25%,{del_anio(EXE_ROW, '$C$9')}*{U}/12)")
+        nom[P] = g(f"MIN({M}*40%,{del_anio(LIM_ROW, '$C$9')}*{U}/12)")
         nom[Q] = g(f"MAX({M}-MIN({N}+{O},{P}),0)")
         nom[Rr] = g(f"{Q}/{U}")
-        nom[Sc] = g(f"{ret_uvt(Rr)}*{U}")
+        nom[Sc] = g(f"{ret_uvt(Rr, '$C$9')}*{U}")
         for i in range(18):
             c = nom.cell(row=r, column=2 + i); c.border = BOX if i < 7 else ROW_LINE; c.font = F(10.5, i == 17, NAVY if i == 17 else INK)
             if i < 7: c.fill = fill(INPUT); c.protection = UNLOCK
@@ -459,8 +491,8 @@ def prestaciones():
     legend(ws, 8, last, LEYENDA_EDIT)
     section(ws, 10, last, "Datos del trabajador", 1)
     R = {}
-    ins = [("sal", "Salario mensual", D["smmlv"], PESOS, "Salario básico"), ("ini", "Fecha de inicio", dt.date(2026, 1, 1), "dd/mm/yyyy", "Ingreso o última liquidación"),
-           ("cor", "Fecha de corte", dt.date(2026, 10, 31), "dd/mm/yyyy", "Retiro o fecha a calcular")]
+    ins = [("sal", "Salario mensual", D["smmlv"], PESOS, "Salario básico"), ("ini", "Fecha de inicio", dt.date(2027, 1, 1), "dd/mm/yyyy", "Ingreso o última liquidación"),
+           ("cor", "Fecha de corte", dt.date(2027, 6, 30), "dd/mm/yyyy", "Retiro o fecha a calcular")]
     for i, (k, t, v, fmt, note) in enumerate(ins):
         r = 11 + i; R[k] = f"C{r}"; ws.row_dimensions[r].height = 21
         label(ws, f"B{r}", t, note=note, note_ref=f"D{r}"); inp(ws[f"C{r}"], v, fmt)
@@ -470,7 +502,7 @@ def prestaciones():
 
     section(ws, 15, last, "Valores por año", 2)
     tabla_anios(ws, 16, [("Salario mínimo", "smmlv"), ("Auxilio de transporte", "aux")],
-                "Se usan los del año de la fecha de corte. " + NOTA_2027 + " Si el decreto trae otro valor, cámbialo aquí.")
+                "Se usan los del año de la fecha de corte. Valores de 2027: Decretos 1985 y 1986 de 2026. Si cambian, escríbelos aquí.")
     # Desde 2027 se usan los valores de la columna 2027
     SMM_F = lambda cor: f"IF(YEAR({cor})>={ANIOS[-1]},$D$17,$C$17)"
     AUX_F = lambda cor: f"IF(YEAR({cor})>={ANIOS[-1]},$D$18,$C$18)"
@@ -521,7 +553,7 @@ def prestaciones():
         B, Cc, Dd, E, Fc, G, H, I, J, K, L, M, N, O = (f"{get_column_letter(2 + i)}{r}" for i in range(14))
         if k < 2:
             nom[B] = f"Trabajador {k + 1}"; nom[Cc] = [D["smmlv"], 4200000][k]
-            nom[Dd] = [dt.date(2026, 1, 1), dt.date(2026, 3, 16)][k]; nom[E] = dt.date(2026, 10, 31)
+            nom[Dd] = [dt.date(2027, 1, 1), dt.date(2027, 3, 16)][k]; nom[E] = dt.date(2027, 6, 30)
         g = lambda f: f'=IF(OR(N({Cc})=0,N({Dd})=0,N({E})=0),"",{f})'
         nom[Fc] = g(f"IF({Cc}<=2*{SMM_N(E)},{AUX_N(E)},0)")
         nom[G] = g(f"{Cc}+{Fc}")

@@ -15,7 +15,8 @@ var SCF = (function (D) {
     var d1 = n2 % 10;                  // último dígito
     var i = idxDigit(d1);
     var out = [];
-    var C = D.cal;
+    var C = D.cal, AG = C.anioGravable;
+    function fechaDeMes(mes, dia) { var p = mes.split("-"); return iso(+p[0], +p[1], dia); }
     function addMes(item, tipo, detalle) {
       var p = item.mes.split("-");
       out.push({ fecha: iso(+p[0], +p[1], item.dias[i]), tipo: tipo, detalle: detalle });
@@ -23,16 +24,16 @@ var SCF = (function (D) {
     if (opts.rst) {
       C.rst_anticipo.forEach(function (it) { addMes(it, "Régimen Simple", "Anticipo bimestral " + it.periodo); });
       var pairIdx = Math.floor(i / 2);
-      out.push({ fecha: iso(2026, 4, C.rst_anual.dias[pairIdx]), tipo: "Régimen Simple", detalle: "Declaración anual consolidada (año 2025)" });
-      if (opts.iva) out.push({ fecha: iso(2026, 2, C.rst_iva_anual.dias[pairIdx]), tipo: "IVA (Régimen Simple)", detalle: "Declaración anual consolidada de IVA (año 2025)" });
+      out.push({ fecha: fechaDeMes(C.rst_anual.mes, C.rst_anual.dias[pairIdx]), tipo: "Régimen Simple", detalle: "Declaración anual consolidada (año " + AG + ")" });
+      if (opts.iva) out.push({ fecha: fechaDeMes(C.rst_iva_anual.mes, C.rst_iva_anual.dias[pairIdx]), tipo: "IVA (Régimen Simple)", detalle: "Declaración anual consolidada de IVA (año " + AG + ")" });
     } else {
       if (opts.tipo === "pn") {
         var k = n2 === 0 ? 49 : Math.ceil(n2 / 2) - 1; // 01-02 → 0 … 99-00 → 49
-        out.push({ fecha: C.renta_pn[k], tipo: "Renta personas naturales", detalle: "Declaración y pago (año gravable 2025)" });
+        out.push({ fecha: C.renta_pn[k], tipo: "Renta personas naturales", detalle: "Declaración y pago (año gravable " + AG + ")" });
       } else if (opts.tipo === "pj") {
-        C.renta_pj.forEach(function (it) { addMes(it, it.tipo, it.detalle + " (año gravable 2025)"); });
+        C.renta_pj.forEach(function (it) { addMes(it, it.tipo, it.detalle + " (año gravable " + AG + ")"); });
       } else if (opts.tipo === "gc") {
-        C.renta_gc.forEach(function (it) { addMes(it, it.tipo, it.detalle + " (año gravable 2025)"); });
+        C.renta_gc.forEach(function (it) { addMes(it, it.tipo, it.detalle + " (año gravable " + AG + ")"); });
       }
       if (opts.iva === "bim") C.iva_bim.forEach(function (it) { addMes(it, "IVA bimestral", "Período " + it.periodo); });
       if (opts.iva === "cuat") C.iva_cuat.forEach(function (it) { addMes(it, "IVA cuatrimestral", "Período " + it.periodo); });
@@ -93,21 +94,28 @@ var SCF = (function (D) {
   }
 
   // ---------- Retención en la fuente por salarios, procedimiento 1 (arts. 383, 387, 388 ET) ----------
-  var TABLA383 = [
-    { desde: 0, hasta: 95, tarifa: 0, base: 0, mas: 0 },
-    { desde: 95, hasta: 150, tarifa: 0.19, base: 95, mas: 0 },
-    { desde: 150, hasta: 360, tarifa: 0.28, base: 150, mas: 10 },
-    { desde: 360, hasta: 640, tarifa: 0.33, base: 360, mas: 69 },
-    { desde: 640, hasta: 945, tarifa: 0.35, base: 640, mas: 162 },
-    { desde: 945, hasta: 2300, tarifa: 0.37, base: 945, mas: 268 },
-    { desde: 2300, hasta: Infinity, tarifa: 0.39, base: 2300, mas: 770 }
-  ];
-  function tabla383(baseUVT) {
-    for (var j = 0; j < TABLA383.length; j++) {
-      var r = TABLA383[j];
+  // Reglas por año del pago (tabla del art. 383, topes y salud): ver D.retencion
+  function reglasRet(anio) {
+    var R = D.retencion || {};
+    return R[anio] || R[D.anioVigente] || R[Object.keys(R).sort().pop()];
+  }
+  function filas383(anio) {
+    return reglasRet(anio).tabla.map(function (t) { return { desde: t[0], hasta: t[1], tarifa: t[2], base: t[3], mas: t[4] }; });
+  }
+  var TABLA383 = filas383(2026);
+  function tabla383(baseUVT, anio) {
+    var T = anio ? filas383(anio) : TABLA383;
+    for (var j = 0; j < T.length; j++) {
+      var r = T[j];
       if (baseUVT > r.desde && baseUVT <= r.hasta) return { rango: r, uvt: (baseUVT - r.base) * r.tarifa + r.mas };
     }
-    return { rango: TABLA383[0], uvt: 0 };
+    return { rango: T[0], uvt: 0 };
+  }
+  // Cotización del trabajador a salud según el IBC en salarios mínimos
+  function tasaSalud(ibc, smmlv, anio) {
+    var x = ibc / smmlv, esc = reglasRet(anio).salud;
+    for (var j = 0; j < esc.length; j++) if (x <= esc[j].hasta) return esc[j].tasa;
+    return esc[esc.length - 1].tasa;
   }
   function fsp(ibc, smmlv) {
     var s = smmlv || D.smmlv, x = ibc / s;
@@ -120,16 +128,18 @@ var SCF = (function (D) {
     return 0.02;
   }
   // v: { salario, otros, depend, vivienda, prepagada, voluntarios }
-  // p: { uvt, smmlv } del año del pago (por defecto, los del año vigente)
+  // p: { uvt, smmlv, anio } del año del pago (por defecto, los del año vigente)
   // ov: valores escritos a mano que reemplazan el cálculo
   //     { salud, pension, solidaridad, dDep, dViv, dPre, vol, exenta25 }
   function usa(ov, k, calc) { return ov && ov[k] != null && ov[k] !== "" && !isNaN(+ov[k]) ? +ov[k] : calc; }
   function retencionSalarios(v, p, ov) {
-    var P = params(D.anioVigente || 2026);
+    var anio = (p && +p.anio) || D.anioVigente || 2026, RG = reglasRet(anio);
+    var P = params(anio);
     var U = (p && +p.uvt) || P.uvt, SM = (p && +p.smmlv) || P.smmlv;
     var ingresos = (+v.salario || 0) + (+v.otros || 0);
     var ibc = Math.min(ingresos, 25 * SM);
-    var salud = usa(ov, "salud", ibc * 0.04), pension = usa(ov, "pension", ibc * 0.04), solidaridad = usa(ov, "solidaridad", ibc * fsp(ibc, SM));
+    var tSalud = tasaSalud(ibc, SM, anio);
+    var salud = usa(ov, "salud", ibc * tSalud), pension = usa(ov, "pension", ibc * 0.04), solidaridad = usa(ov, "solidaridad", ibc * fsp(ibc, SM));
     var incr = salud + pension + solidaridad;
     var neto = ingresos - incr;
     var dDep = usa(ov, "dDep", v.depend ? Math.min(ingresos * 0.10, 32 * U) : 0);
@@ -138,19 +148,19 @@ var SCF = (function (D) {
     var deducciones = dDep + dViv + dPre;
     var vol = usa(ov, "vol", Math.min(+v.voluntarios || 0, ingresos * 0.30, 3800 * U / 12));
     var sub = Math.max(neto - deducciones - vol, 0);
-    var exenta25 = usa(ov, "exenta25", Math.min(sub * 0.25, 790 * U / 12));
+    var exenta25 = usa(ov, "exenta25", Math.min(sub * 0.25, RG.exenta25 * U / 12));
     var totalBeneficios = deducciones + vol + exenta25;
-    var limite = Math.min(neto * 0.40, 1340 * U / 12);
+    var limite = Math.min(neto * 0.40, RG.limite * U / 12);
     var aplicados = Math.min(totalBeneficios, limite);
     var base = Math.max(neto - aplicados, 0);
     var baseUVT = base / U;
-    var t = tabla383(baseUVT);
+    var t = tabla383(baseUVT, anio);
     var ret = t.uvt * U;
     return {
       ingresos: ingresos, salud: salud, pension: pension, solidaridad: solidaridad, incr: incr, neto: neto,
       dDep: dDep, dViv: dViv, dPre: dPre, vol: vol, exenta25: exenta25, totalBeneficios: totalBeneficios,
       limite: limite, aplicados: aplicados, base: base, baseUVT: baseUVT, rango: t.rango, retUVT: t.uvt, retencion: ret,
-      uvt: U, smmlv: SM
+      uvt: U, smmlv: SM, anio: anio, tasaSalud: tSalud, exenta25UVT: RG.exenta25, limiteUVT: RG.limite, norma: RG.norma
     };
   }
 
@@ -204,7 +214,7 @@ var SCF = (function (D) {
     params: params, fechaValida: fechaValida,
     vencimientos: vencimientos, debeDeclarar: debeDeclarar, retencionSalarios: retencionSalarios,
     interesesMora: interesesMora, sancionExtemporaneidad: sancionExtemporaneidad, prestaciones: prestaciones,
-    dias360: dias360, mesesOFraccion: mesesOFraccion, diasEntre: diasEntre, redMil: redMil, tabla383: tabla383, TABLA383: TABLA383
+    dias360: dias360, mesesOFraccion: mesesOFraccion, diasEntre: diasEntre, redMil: redMil, tabla383: tabla383, TABLA383: TABLA383, reglasRet: reglasRet, tasaSalud: tasaSalud
   };
 })(typeof SCF_DATA !== "undefined" ? SCF_DATA : require("./data.js"));
 if (typeof module !== "undefined") module.exports = SCF;

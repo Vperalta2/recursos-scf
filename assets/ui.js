@@ -74,7 +74,7 @@
             '<input type="text" inputmode="numeric" autocomplete="off" class="ov-in" data-k="' + r.k + '" aria-label="' + esc(r.label) + ' (puedes cambiarlo)">' +
             '<button type="button" class="ov-reset" data-k="' + r.k + '" hidden aria-label="Volver al valor calculado" title="Volver al valor calculado">↺</button></span>'
           : '<span data-v="' + r.k + '"></span>';
-        return '<div class="' + (r.cls || "") + '" data-row="' + r.k + '"><dt>' + r.label + (r.edit ? '<em class="ov-tag" hidden> · editado</em>' : "") + '</dt><dd>' + dd + "</dd></div>";
+        return '<div class="' + (r.cls || "") + '" data-row="' + r.k + '"><dt><span class="lbl">' + r.label + '</span>' + (r.edit ? '<em class="ov-tag" hidden> · editado</em>' : "") + '</dt><dd>' + dd + "</dd></div>";
       }).join("") + '</dl><p class="hint ov-help">Los valores con borde punteado se calculan solos, pero puedes escribir encima' + (ejemplo ? " (" + ejemplo + ")" : "") + '. ↺ vuelve al cálculo.</p>';
       $$("input.ov-in", box).forEach(function (el) {
         attachMoney(el);
@@ -93,10 +93,12 @@
     return {
       ov: ov,
       hint: function (html) { box.innerHTML = html; built = false; },
-      show: function (vals) {
+      // labels (opcional): textos que cambian según el año, { clave: "texto" }
+      show: function (vals, labels) {
         if (!built) build();
         spec.forEach(function (r) {
           var row = $('[data-row="' + r.k + '"]', box), v = vals[r.k];
+          if (labels && labels[r.k]) $(".lbl", row).textContent = labels[r.k];
           if (!r.edit) { $('[data-v="' + r.k + '"]', row).innerHTML = v; return; }
           var el = $("input", row), man = ov[r.k] != null;
           if (document.activeElement !== el) { el.value = nf.format(Math.round(v || 0)); el._prev = el.value; }
@@ -115,7 +117,7 @@
     var d2 = n.getFullYear() + String(n.getMonth() + 1).padStart(2, "0") + String(n.getDate()).padStart(2, "0");
     var q = "action=TEMPLATE&text=" + encodeURIComponent("Vence: " + v.tipo) +
       "&dates=" + d + "/" + d2 +
-      "&details=" + encodeURIComponent(v.detalle + ". Fecha según el Calendario Tributario DIAN 2026. Recursos: Solución Contable y Fiscal · WhatsApp 300 507 4934");
+      "&details=" + encodeURIComponent(v.detalle + ". Fecha según el Calendario Tributario DIAN " + D.cal.anio + ". Recursos: Solución Contable y Fiscal · WhatsApp 300 507 4934");
     return "https://calendar.google.com/calendar/render?" + q;
   }
   function renderCal() {
@@ -144,7 +146,7 @@
         '<span class="next-what">' + prox.tipo + ' · ' + prox.detalle + '</span>' +
         '<span class="pill ' + (dias <= 7 ? "pill-urgent" : "pill-soon") + '">' + (dias === 0 ? "Vence hoy" : dias === 1 ? "Falta 1 día" : "Faltan " + dias + " días") + '</span>';
     } else {
-      sum.innerHTML = '<span class="eyebrow">Tu próximo vencimiento</span><strong class="next-date">Sin vencimientos pendientes en 2026</strong><span class="next-what">El calendario 2027 se publica en diciembre.</span>';
+      sum.innerHTML = '<span class="eyebrow">Tu próximo vencimiento</span><strong class="next-date">Sin vencimientos pendientes en ' + D.cal.anio + '</strong><span class="next-what">El calendario ' + (D.cal.anio + 1) + ' se publica en diciembre.</span>';
     }
     if (!list.length) { box.innerHTML = '<p class="hint">Marca al menos una obligación.</p>'; return; }
     box.innerHTML = '<ol class="due-list">' + list.map(function (v) {
@@ -251,7 +253,7 @@
   var ledRet = Ledger($("#rt-res"), [
     { k: "par", label: "UVT usada · salario mínimo" },
     { k: "ing", label: "Ingresos laborales del mes" },
-    { k: "salud", label: "(−) Aporte obligatorio a salud 4 %", edit: true },
+    { k: "salud", label: "(−) Aporte obligatorio a salud", edit: true },
     { k: "pension", label: "(−) Aporte obligatorio a pensión 4 %", edit: true },
     { k: "solidaridad", label: "(−) Fondo de solidaridad pensional", edit: true },
     { k: "neto", label: "Ingreso neto", cls: "sub" },
@@ -259,8 +261,8 @@
     { k: "dViv", label: "(−) Intereses de vivienda (máx. 100 UVT)", edit: true },
     { k: "dPre", label: "(−) Medicina prepagada (máx. 16 UVT)", edit: true },
     { k: "vol", label: "(−) Aportes voluntarios / AFC", edit: true },
-    { k: "exenta25", label: "(−) Renta exenta 25 % (máx. 790 UVT al año)", edit: true },
-    { k: "lim", label: "Límite 40 % y 1.340 UVT al año" },
+    { k: "exenta25", label: "(−) Renta exenta 25 %", edit: true },
+    { k: "lim", label: "Límite 40 %" },
     { k: "base", label: "Base gravable", cls: "sub" },
     { k: "tabla", label: "Tabla del art. 383 ET" },
     { k: "ret", label: "Retención del mes", cls: "total" }
@@ -271,7 +273,7 @@
     var r = S.retencionSalarios({
       salario: num($("#rt-sal")), otros: num($("#rt-otros")), depend: $("#rt-dep").checked,
       vivienda: num($("#rt-viv")), prepagada: num($("#rt-pre")), voluntarios: num($("#rt-vol"))
-    }, { uvt: U, smmlv: SM }, ledRet.ov);
+    }, { uvt: U, smmlv: SM, anio: +rtAnio.value }, ledRet.ov);
     var tr = r.rango.tarifa ? "(" + nf2.format(r.baseUVT) + " − " + r.rango.base + ") × " + Math.round(r.rango.tarifa * 100) + " %" + (r.rango.mas ? " + " + r.rango.mas + " UVT" : "") : "0 %";
     ledRet.show({
       par: pesos(r.uvt) + " · " + pesos(r.smmlv), ing: pesos(r.ingresos),
@@ -279,6 +281,11 @@
       dDep: r.dDep, dViv: r.dViv, dPre: r.dPre, vol: r.vol, exenta25: r.exenta25,
       lim: "se aplican " + pesos(r.aplicados) + " de " + pesos(r.totalBeneficios),
       base: pesos(r.base) + " · " + nf2.format(r.baseUVT) + " UVT", tabla: tr, ret: pesos(r.retencion)
+    }, {
+      salud: "(−) Aporte obligatorio a salud " + String(Math.round(r.tasaSalud * 1000) / 10).replace(".", ",") + " %" + (r.anio >= 2027 ? " (según el IBC)" : ""),
+      exenta25: "(−) Renta exenta 25 % (máx. " + nf.format(r.exenta25UVT) + " UVT al año)",
+      lim: "Límite 40 % y " + nf.format(r.limiteUVT) + " UVT al año",
+      tabla: "Tabla del art. 383 ET " + r.anio + " (" + r.norma + ")"
     });
   }
   // Intereses de mora: meses con tasa publicada, tomados de los datos
